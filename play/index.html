@@ -69,6 +69,26 @@ body.touch #stage{width:min(100%, calc((100svh - 250px) * 16 / 9))}
 .lk-arrow:disabled{opacity:.25;cursor:default;background:var(--paper);color:var(--ink)}
 .lk-close{position:absolute;top:1.6cqw;right:1.8cqw;background:none;border:0;color:var(--paper);font-size:max(26px,3.6cqw);line-height:1;cursor:pointer;padding:.2em}
 .lk-close:hover{color:var(--red)}
+/* the reveal: paper tears open, then the comic plays itself panel by panel */
+#look .lk-frame{position:relative}
+#look .wrap{position:absolute;inset:0;z-index:2;pointer-events:none;display:none}
+#look.unwrap .wrap{display:block}
+#look .wrap i{position:absolute;top:0;bottom:0;width:50%;background:var(--red);box-shadow:inset 0 -12% 0 #a8150c}
+#look .wrap i:first-child{left:0;background:linear-gradient(90deg,var(--red) 0 72%,#f3d23b 72% 84%,var(--red) 84%);animation:tearL .75s cubic-bezier(.6,0,.2,1) .55s forwards}
+#look .wrap i:last-child{right:0;animation:tearR .75s cubic-bezier(.6,0,.2,1) .55s forwards}
+#look .wrap b{position:absolute;left:0;right:0;top:66%;height:9%;background:#f3d23b;animation:ribbon .4s ease-in .35s forwards}
+#look .wrap em{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font:400 14cqw/1 var(--display);color:#fff;font-style:normal;animation:shake .5s steps(6) both,pop .3s ease-in .5s forwards}
+@keyframes tearL{to{transform:translateX(-104%) rotate(-6deg)}}
+@keyframes tearR{to{transform:translateX(104%) rotate(6deg)}}
+@keyframes ribbon{to{transform:scaleX(0);opacity:0}}
+@keyframes shake{0%,100%{margin-left:0}20%{margin-left:-1.2cqw}40%{margin-left:1.2cqw}60%{margin-left:-.8cqw}80%{margin-left:.8cqw}}
+@keyframes pop{to{transform:translate(-50%,-50%) scale(1.6);opacity:0}}
+#look .lk-bar{position:absolute;left:0;bottom:0;height:4px;width:0;background:var(--red);z-index:1}
+#look.playing .lk-bar{animation:fill var(--step,2.4s) linear forwards}
+@keyframes fill{to{width:100%}}
+#look .btn.go{animation:nudge 1s ease-in-out infinite}
+@keyframes nudge{50%{transform:translateX(6px)}}
+@media (prefers-reduced-motion:reduce){#look .wrap{display:none!important}#look.playing .lk-bar{animation:none}}
 #look .dots{display:flex;flex-wrap:wrap;gap:5px;max-width:100%}
 #look .dots i{width:7px;height:7px;background:#555;display:block}
 #look .dots i.on{background:var(--red)}
@@ -158,7 +178,7 @@ body.touch #keyhint{display:none}
     <div id="look" class="screen" role="dialog" aria-label="Comic viewer">
       <button class="lk-close" id="lookClose" aria-label="Close">&times;</button>
       <button class="lk-arrow" id="lookPrev" aria-label="Previous panel">&#9664;</button>
-      <div class="lk-frame" id="lookFrame"><img id="lookImg" alt="" draggable="false"></div>
+      <div class="lk-frame" id="lookFrame"><img id="lookImg" alt="" draggable="false"><div class="wrap" aria-hidden="true"><i></i><i></i><b></b><em>?!</em></div><span class="lk-bar" id="lookBar"></span></div>
       <button class="lk-arrow" id="lookNext" aria-label="Next panel">&#9654;</button>
       <div class="meta">
         <h2 id="lookTitle"></h2>
@@ -732,6 +752,7 @@ const SV = (() => { let v = null; try { v = JSON.parse(localStorage.getItem(SAVE
   return { done: Array.isArray(v.done) ? v.done : [], st: Object.assign({ steps: 0, hits: 0, pee: 0, thrown: 0, panels: 0 }, v.st || {}), seen: v.seen || {}, view: v.view || {}, recap: !!v.recap }; })();
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) {} }
 const isDone = i => SV.done.includes(LV[i].key);
+const doneN = () => LV.filter(l => SV.done.includes(l.key)).length;   // ignores levels that were cut
 const nextOpen = () => { for (let i = 0; i < NL; i++) if (!isDone(i)) return i; return NL; };
 const canPlay = i => UNLOCK_ALL || i <= nextOpen();
 const UNLOCK_ALL = /[?&]unlock/.test(location.search);
@@ -860,6 +881,15 @@ function showPanel(n) {
   $("lookPrev").disabled = n <= 1; $("lookNext").disabled = n >= s.n;
   [...$("lookDots").children].forEach((d, i) => d.classList.toggle("on", i === n - 1));
 }
+const STEP = 2400; let autoT = null;
+function stopAuto() { clearTimeout(autoT); autoT = null; $("look").classList.remove("playing"); }
+function autoStep() {
+  const lk = $("look"), bar = $("lookBar");
+  lk.classList.remove("playing"); void bar.offsetWidth;
+  if (LK.n >= LK.lv.n) { stopAuto(); $("lookBack").classList.add("go"); return; }
+  lk.style.setProperty("--step", STEP + "ms"); lk.classList.add("playing");
+  autoT = setTimeout(() => { showPanel(LK.n + 1); autoStep(); }, STEP);
+}
 function openLook(p) {
   p = p || S.near; if (!p || !S.running || S.paused) return;
   revealHere();
@@ -868,17 +898,22 @@ function openLook(p) {
   $("lookDots").innerHTML = "<i></i>".repeat(s.n);
   $("lookBack").textContent = S.L + 1 < NL ? "Next level ▶" : "Your Wrapped ▶";
   showPanel(1);
-  $("look").classList.add("on"); S.paused = true; for (const k in K) K[k] = false;
+  const first = !(SV.unw && SV.unw[s.key]), lk = $("look");
+  stopAuto(); $("lookBack").classList.remove("go");
+  lk.classList.toggle("unwrap", first);
+  if (first) { SV.unw = SV.unw || {}; SV.unw[s.key] = 1; }
+  lk.classList.add("on"); S.paused = true; for (const k in K) K[k] = false;
+  setTimeout(() => { lk.classList.remove("unwrap"); if (lk.classList.contains("on")) autoStep(); }, first ? 1400 : 300);
 }
-function closeLook() { $("look").classList.remove("on"); S.paused = false; save(); }
-$("lookPrev").addEventListener("click", e => { e.stopPropagation(); showPanel(LK.n - 1); });
-$("lookNext").addEventListener("click", e => { e.stopPropagation(); showPanel(LK.n + 1); });
+function closeLook() { stopAuto(); $("look").classList.remove("on"); S.paused = false; save(); }
+$("lookPrev").addEventListener("click", e => { e.stopPropagation(); stopAuto(); showPanel(LK.n - 1); });
+$("lookNext").addEventListener("click", e => { e.stopPropagation(); stopAuto(); showPanel(LK.n + 1); if (LK.n >= LK.lv.n) $("lookBack").classList.add("go"); });
 $("lookClose").addEventListener("click", closeLook);
 $("lookBack").addEventListener("click", e => { e.stopPropagation(); closeLook(); nextLevel(); });
 { // swipe or tap the panel to page through
   let sx = null, sy = 0; const fr = $("lookFrame");
   fr.addEventListener("pointerdown", e => { sx = e.clientX; sy = e.clientY; });
-  fr.addEventListener("pointerup", e => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null;
+  fr.addEventListener("pointerup", e => { if (sx === null) return; const dx = e.clientX - sx, dy = e.clientY - sy; sx = null; stopAuto(); setTimeout(() => { if (LK.n >= LK.lv.n) $("lookBack").classList.add("go"); });
     if (Math.abs(dx) > 30 && Math.abs(dx) > Math.abs(dy)) showPanel(LK.n + (dx < 0 ? 1 : -1));
     else if (Math.abs(dx) < 8 && Math.abs(dy) < 8) { const r = fr.getBoundingClientRect(); showPanel(LK.n + (e.clientX > r.left + r.width / 2 ? 1 : -1)); } });
   fr.addEventListener("pointercancel", () => sx = null);
@@ -1354,7 +1389,7 @@ const anyScreen = () => ["start", "map", "recap", "look"].some(id => $(id).class
 function closeScreens() { ["start", "map", "recap"].forEach(id => $(id).classList.remove("on")); stopRecap(); }
 function goContinue() { if (START != null) { const j = START; START = null; return playLevel(j); } const i = nextOpen(); if (i >= NL) openRecap(); else playLevel(i); }
 function refreshStart() {
-  const i = nextOpen(), d = SV.done.length;
+  const i = nextOpen(), d = doneN();
   $("startBlurb").textContent = d === 0 ? `${NL} comics from 2026, one per level. Each one stays wrapped until you walk all the way to it.`
     : d >= NL ? `You unlocked all ${NL}. Your Wrapped is ready.` : `${d} of ${NL} comics unlocked. Pick up where you left off.`;
   $("go").textContent = d === 0 ? "Start walking" : d >= NL ? "See your Wrapped" : `Continue · Level ${i + 1}`;
@@ -1373,8 +1408,8 @@ function openMap() {
     if (ok) b.addEventListener("click", () => playLevel(i)); else b.disabled = true;
     g.appendChild(b);
   });
-  $("mapCount").textContent = `${SV.done.length} of ${NL} unlocked`;
-  $("mapRecap").hidden = SV.done.length < NL;
+  $("mapCount").textContent = `${doneN()} of ${NL} unlocked`;
+  $("mapRecap").hidden = doneN() < NL;
   ["start", "recap"].forEach(id => $(id).classList.remove("on")); stopRecap();
   $("map").classList.add("on");
   const cur = g.children[Math.min(open, NL - 1)]; if (cur) cur.scrollIntoView({ block: "nearest" });
@@ -1384,7 +1419,7 @@ function closeMap() { $("map").classList.remove("on"); if (S.running) S.paused =
 const RC = { i: 0, timer: 0, slides: [] };
 const fmtTime = s => s < 90 ? `${Math.round(s)} seconds` : `${Math.round(s / 60)} minutes`;
 function recapSlides() {
-  const st = SV.st, done = SV.done.length, panels = Object.values(SV.seen).reduce((a, b) => a + b, 0);
+  const st = SV.st, done = doneN(), panels = Object.values(SV.seen).reduce((a, b) => a + b, 0);
   const fav = Object.entries(SV.view).sort((a, b) => b[1] - a[1])[0], favLv = fav && LV.find(l => l.key === fav[0]);
   const s = [
     ["2026 Wrapped", "Walk with Red", `You unlocked ${done} of ${NL} comics.`],
@@ -1420,7 +1455,7 @@ $("recap").addEventListener("click", e => {
   if (back) showSlide(Math.max(0, RC.i - 1)); else if (RC.i < RC.slides.length - 1) showSlide(RC.i + 1);
 });
 $("rcShare").addEventListener("click", async () => {
-  const st = SV.st, text = `I walked ${st.steps.toLocaleString()} steps with Red, unlocked ${SV.done.length} comics and peed on ${st.pee} things. My 2026, wrapped.`;
+  const st = SV.st, text = `I walked ${st.steps.toLocaleString()} steps with Red, unlocked ${doneN()} comics and peed on ${st.pee} things. My 2026, wrapped.`;
   const url = location.origin + location.pathname;
   try { if (navigator.share) await navigator.share({ title: "Walk with Red · 2026 Wrapped", text, url }); else { await navigator.clipboard.writeText(`${text} ${url}`); $("rcShare").textContent = "Copied"; } } catch (e) {}
 });
@@ -1433,7 +1468,7 @@ $("mapRecap").addEventListener("click", openRecap);
 $("startReset").addEventListener("click", () => $("mapReset").click());
 $("mapReset").addEventListener("click", () => {
   if (!confirm("Start 2026 over? This locks every comic again.")) return;
-  SV.done = []; SV.seen = {}; SV.view = {}; SV.recap = false; Object.keys(SV.st).forEach(k => SV.st[k] = 0); save();
+  SV.done = []; SV.seen = {}; SV.view = {}; SV.unw = {}; SV.recap = false; Object.keys(SV.st).forEach(k => SV.st[k] = 0); save();
   S.running = false; reset(0); $("map").classList.remove("on"); refreshStart(); $("start").classList.add("on");
 });
 $("loading").style.display = "none";
