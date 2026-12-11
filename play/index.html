@@ -239,6 +239,7 @@ body.touch #keyhint{display:none}
 <script src="levels.js"></script>
 <script src="worlds.js"></script>
 <script src="deluxe.js"></script>
+<script src="deluxe2.js"></script>
 <script>
 (() => {
 "use strict";
@@ -969,7 +970,7 @@ function fling(o, dir) {
 function update(dt) {
   const p = S.p; S.t += dt;
   const WD = S.lv.world || {}, lockd = !!(WD.lock && WD.lock(S));   // a world can freeze the controls for a story moment
-  const K = lockd ? NOK : KEYS; if (lockd) { jumpEdge = false; atkEdge = false; }
+  const K = lockd ? NOK : WD.keys ? WD.keys(S, KEYS) : KEYS; if (lockd) { jumpEdge = false; atkEdge = false; }
   // controls
   p.pee = K.pee && p.onG && !K.duck && p.kb <= 0;
   p.peeT = p.pee ? p.peeT + dt : 0;
