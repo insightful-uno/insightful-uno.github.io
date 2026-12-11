@@ -111,6 +111,9 @@ body.touch #touch{display:flex}
 @keyframes trip{0%{filter:hue-rotate(0deg) saturate(1.5);transform:none}25%{transform:skewX(1.2deg) scale(1.01)}50%{filter:hue-rotate(180deg) saturate(2)}75%{transform:skewX(-1.2deg) scale(1.01)}100%{filter:hue-rotate(360deg) saturate(1.5);transform:none}}
 @media (prefers-reduced-motion:reduce){#stage.trip #screen{animation:none;filter:hue-rotate(90deg) saturate(1.6)}}
 .tb.fart{background:#9fbf3a}
+.tb.run{background:#ff9a3a}.tb.run span{display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none}
+#touch .mid{display:flex;flex-direction:column;align-items:center;gap:8px}
+.tb.wpn{width:auto;border-radius:999px;padding:0 14px;height:36px;background:var(--ink);color:var(--paper);font-size:11px}
 .tb.fart span{display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none}
 .tb.pee span{display:flex;flex-direction:column;align-items:center;gap:3px;pointer-events:none}
 .tb small{font-size:9px;font-weight:500;letter-spacing:.14em;text-transform:uppercase;opacity:.7}
@@ -118,7 +121,7 @@ body.touch #touch{display:flex}
 .tb.look.ready{opacity:1}
 #keyhint{color:var(--soft)}
 body.touch #keyhint{display:none}
-@media (max-width:520px){.tb{width:52px;height:52px;font-size:11px}.tb.look{height:40px;padding:0 12px}#touch .grp:last-child{display:grid;grid-template-columns:repeat(2,52px);gap:8px}#touch .grp{gap:8px}}
+@media (max-width:520px){.tb{width:52px;height:52px;font-size:11px}.tb.look{height:40px;padding:0 12px}#touch .grp{display:grid;grid-template-columns:repeat(2,52px);gap:8px}.tb.wpn{height:32px;padding:0 10px;font-size:10px}#touch .grp{gap:8px}}
 
 [hidden]{display:none!important}
 #title{padding:0 6cqw;text-align:center;line-height:1}
@@ -224,8 +227,12 @@ body.touch #keyhint{display:none}
       <button class="tb arrow" data-k="left">&#9664;</button>
       <button class="tb arrow" data-k="right">&#9654;</button>
       <button class="tb pee" data-k="pee"><span>Pee<small>hold</small></span></button>
+      <button class="tb run" data-k="run"><span>Run<small>hold</small></span></button>
     </div>
-    <button class="tb look" data-k="look" id="lookBtn">Look</button>
+    <div class="mid">
+      <button class="tb look" data-k="look" id="lookBtn">Look</button>
+      <button class="tb wpn" data-k="wpn" id="wpnBtn">Fists</button>
+    </div>
     <div class="grp">
       <button class="tb" data-k="duck">Duck</button>
       <button class="tb hit" data-k="atk">Hit</button>
@@ -233,7 +240,7 @@ body.touch #keyhint{display:none}
       <button class="tb" data-k="jump">Jump</button>
     </div>
   </div>
-  <p class="label" id="keyhint">&larr; &rarr; walk &middot; &uarr; jump &middot; &darr; duck &middot; F hit/throw &middot; P pee &middot; G fart (hold to fly) &middot; L reveal</p>
+  <p class="label" id="keyhint">&larr; &rarr; walk &middot; &uarr; jump &middot; &darr; duck &middot; F hit/throw &middot; P pee &middot; G fart (hold to fly) &middot; SHIFT run &middot; Q switch weapon &middot; L reveal</p>
 </main>
 
 <script src="levels.js"></script>
@@ -277,12 +284,17 @@ const NPC = {"speaker":["...........R....","...........R....","....GGGG..RR...."
 const PAL = { Q: "#8CC83C", q: "#C8DC78", V: "#C86ED2", v: "#964696", M: "#8228AA", L: "#6EAAE6", Z: "#FAFAFA", R: C.red, r: "#B21A10", K: C.ink, E: "#FFFFFF", W: C.paper, w: "#C8C2B8", Y: "#D6BE28", y: "#AA941E", B: "#3460BE", b: "#78A0DC", 
   G: "#969696", g: "#6E6E6E", N: "#6E4628", P: "#D68CC8", p: "#965A96", T: "#C4A078", t: "#96734F", S: "#E6E6E6", O: "#F09628", U: "#96643C" };
 // thin 1px ink outline (4-neighbour), like the comics' line work
+function shade(c, a) {   // lighten (a > 0) or darken (a < 0) a #rrggbb colour
+  if (typeof c !== "string" || !/^#[0-9a-f]{6}$/i.test(c)) return c; const n = parseInt(c.slice(1), 16), t = a > 0 ? 255 : 0, k = Math.abs(a);
+  const ch = v => Math.round(v + (t - v) * k); return "#" + [n >> 16, (n >> 8) & 255, n & 255].map(v => ch(v).toString(16).padStart(2, "0")).join("");
+}
 function sprite(rows, pal = PAL) {
   const h = rows.length, w = rows[0].length, c = document.createElement("canvas");
   c.width = w + 2; c.height = h + 2; const x = c.getContext("2d");
   const f = (i, j) => j >= 0 && j < h && i >= 0 && i < w && rows[j][i] !== ".";
   for (let j = -1; j <= h; j++) for (let i = -1; i <= w; i++) {
-    if (f(i, j)) { x.fillStyle = pal[rows[j][i]] || PAL[rows[j][i]]; x.fillRect(i + 1, j + 1, 1, 1); }
+    if (f(i, j)) { const ch = rows[j][i], col = pal[ch] || PAL[ch];   // light from above and in front, shadow behind and below
+      x.fillStyle = ch === "K" || ch === "E" ? col : !f(i, j - 1) ? shade(col, .16) : (!f(i, j + 1) || !f(i - 1, j)) ? shade(col, -.2) : col; x.fillRect(i + 1, j + 1, 1, 1); }
     else if (f(i + 1, j) || f(i - 1, j) || f(i, j + 1) || f(i, j - 1)) { x.fillStyle = C.ink; x.fillRect(i + 1, j + 1, 1, 1); }
   }
   return c;
@@ -305,7 +317,7 @@ const QUOTES = [
   "She slop on my AI till I generate",
   "Call it necrophilia the way I crack a cold one"
 ];
-let lastQ = -1, lastSaid = -99;   // Red talks at most once every 25 seconds
+let lastQ = -1, lastSaid = -99, CHAT = 9;   // seconds between Red's one-liners
 let AC = null, fartNode = null;
 function fartSound(on) {
   try {
@@ -774,7 +786,7 @@ function redBox() {   // where Red is on screen right now (for hats, burger head
 const SAVE_KEY = "red-wrapped-2026";
 const SV = (() => { let v = null; try { v = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) {}
   v = v && typeof v === "object" ? v : {};
-  return { done: Array.isArray(v.done) ? v.done : [], st: Object.assign({ steps: 0, hits: 0, pee: 0, thrown: 0, panels: 0 }, v.st || {}), seen: v.seen || {}, view: v.view || {}, recap: !!v.recap }; })();
+  return { done: Array.isArray(v.done) ? v.done : [], st: Object.assign({ steps: 0, hits: 0, pee: 0, thrown: 0, panels: 0 }, v.st || {}), seen: v.seen || {}, view: v.view || {}, wpn: v.wpn || 0, recap: !!v.recap }; })();
 function save() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(SV)); } catch (e) {} }
 const isDone = i => SV.done.includes(LV[i].key);
 const doneN = () => LV.filter(l => SV.done.includes(l.key)).length;   // ignores levels that were cut
@@ -788,9 +800,9 @@ function reset(L) {
   L = clamp(L | 0, 0, NL - 1); const w = LV[L];
   S = { t: 0, camX: 0, running: false, paused: false, ended: false, L, lv: w, revealed: false, nudged: false,
         p: { x: 30, y: 0, vy: 0, face: 1, dist: 0, duck: false, pee: false, peeT: 0, inv: 0, kb: 0, onG: true, blink: 0, atk: 0, hold: null, idle: 0 },
-        obs: [], targets: [], panels: [], captions: [], puddles: [], fx: [], card: 0, props: [], proj: [], npcs: [],
+        obs: [], targets: [], panels: [], captions: [], puddles: [], fx: [], card: 0, props: [], proj: [], wfx: [], npcs: [],
         seen: new Set(), score: 0, near: null, lastBubble: 0, counted: 0 };
-  w.obs.forEach(([type, x]) => S.obs.push({ type, x, ...OT[type], active: OT[type].vx === 0, dead: false }));
+  w.obs.forEach(([type, x]) => S.obs.push(grow({ type, x, ...OT[type], active: OT[type].vx === 0, dead: false })));
   S.targets.push({ kind: w.target[0], x: w.target[1], wet: 0, done: false, t: 0, vx: 0 });
   LEN = w.len || 1000; PANEL_AT = LEN - 55;
   S.panels.push({ lv: w, x: PANEL_AT });
@@ -828,12 +840,12 @@ function revealHere() {
 }
 
 /* ============ input ============ */
-const K = { left: false, right: false, jump: false, duck: false, pee: false, atk: false };
-const KEYS = K, NOK = { left: false, right: false, jump: false, duck: false, pee: false, atk: false, fart: false };
+const K = { left: false, right: false, jump: false, duck: false, pee: false, atk: false, run: false };
+const KEYS = K, NOK = { left: false, right: false, jump: false, duck: false, pee: false, atk: false, fart: false, run: false };
 let jumpEdge = false, atkEdge = false;
 K.fart = false;
 const MAP = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "jump", KeyW: "jump", Space: "jump",
-              ArrowDown: "duck", KeyS: "duck", KeyP: "pee", KeyE: "pee", KeyF: "atk", KeyX: "atk", KeyJ: "atk", KeyG: "fart", ShiftLeft: "fart", ShiftRight: "fart" };
+              ArrowDown: "duck", KeyS: "duck", KeyP: "pee", KeyE: "pee", KeyF: "atk", KeyX: "atk", KeyJ: "atk", KeyG: "fart", ShiftLeft: "run", ShiftRight: "run", KeyQ: "wpn", KeyC: "wpn" };
 addEventListener("keydown", e => {
   if ($("recap").classList.contains("on")) { if (["ArrowRight", "Space", "Enter"].includes(e.code)) { e.preventDefault(); if (RC.i < RC.slides.length - 1) showSlide(RC.i + 1); } else if (e.code === "ArrowLeft") showSlide(Math.max(0, RC.i - 1)); else if (e.code === "Escape") openMap(); return; }
   if ($("map").classList.contains("on")) { if (e.code === "Escape") closeMap(); return; }
@@ -850,6 +862,7 @@ addEventListener("keydown", e => {
   e.preventDefault();
   if (k === "jump" && !K.jump && !e.repeat) jumpEdge = true;
   if (k === "atk" && !K.atk && !e.repeat) atkEdge = true;
+  if (k === "wpn") { if (!e.repeat) cycleWpn(); return; }
   K[k] = true;
 });
 addEventListener("keyup", e => { const k = MAP[e.code]; if (k) K[k] = false; });
@@ -859,10 +872,11 @@ document.querySelectorAll("#touch .tb").forEach(b => {
   const k = b.dataset.k;
   const down = e => { e.preventDefault(); b.classList.add("down");
     if (k === "look") { openLook(); return; }
+    if (k === "wpn") { cycleWpn(); return; }
     if (!S.running && $("start").classList.contains("on")) { goContinue(); return; }
     if (anyScreen()) return;
     if (k === "jump" && !K.jump) jumpEdge = true; if (k === "atk" && !K.atk) atkEdge = true; K[k] = true; try { b.setPointerCapture(e.pointerId); } catch (_) {} };
-  const up = e => { b.classList.remove("down"); if (k !== "look") K[k] = false; };
+  const up = e => { b.classList.remove("down"); if (k !== "look" && k !== "wpn") K[k] = false; };
   b.addEventListener("pointerdown", down);
   ["pointerup", "pointercancel", "lostpointercapture"].forEach(ev => b.addEventListener(ev, up));
   b.addEventListener("contextmenu", e => e.preventDefault());
@@ -955,7 +969,10 @@ if (/[?&]debug/.test(location.search)) window.__red = { get S() { return S; } };
 
 /* ============ update ============ */
 const SPEED = 70, GRAV = 820, JUMP = 265, FART = 1400, CEIL = 85;
-function spawn(type, x, extra) { const o = Object.assign({ type, x, ...OT[type], active: true, dead: false }, extra || {}); S.obs.push(o); return o; }
+function grow(o) {   // small obstacles are drawn and collide at 1.5 to 2x so they read at a glance
+  const m = Math.max(o.w, o.h); if (o.s || m >= 16) return o; o.s = m < 10 ? 2 : 1.5; o.w0 = o.w; o.h0 = o.h; o.w = Math.round(o.w * 1.5); o.h = Math.round(o.h * 1.5); return o;
+}
+function spawn(type, x, extra) { const o = grow(Object.assign({ type, x, ...OT[type], active: true, dead: false }, extra || {})); S.obs.push(o); return o; }
 function hitbox(p) { return p.duck ? { l: p.x - 6, r: p.x + 6, b: p.y, t: p.y + 12 } : { l: p.x - 3, r: p.x + 3, b: p.y, t: p.y + 31 }; }
 const overlap = (a, o) => a.r > o.x + 1 && a.l < o.x + o.w - 1 && a.t > o.y + 1 && a.b < o.y + o.h - 1;
 const TOUGH = { taxi: "HONK!", fire: "hot hot hot", car: "BEEP!" };   // can't be swatted away
@@ -978,7 +995,8 @@ function update(dt) {
   let vx = 0;
   if (p.kb > 0) { p.kb -= dt; vx = -110; }
   else if (!p.pee) {
-    const spd = p.duck ? SPEED * 0.45 : SPEED;
+    const spd = p.duck ? SPEED * 0.45 : K.run ? SPEED * 1.8 : SPEED;
+    if (K.run && !p.duck && p.onG && (K.left || K.right) && Math.random() < dt * 9) S.fx.push({ kind: "spark", x: p.x - p.face * 6, y: 1, vx: -p.face * 20, vy: 10, t: 0, life: .25 });
     if (K.right) { vx += spd; p.face = 1; }
     if (K.left) { vx -= spd; p.face = -1; }
   }
@@ -989,7 +1007,7 @@ function update(dt) {
     p.atk = 0.28; p.duck = false; p.swing = (p.swing || 0) + 1;
     if (p.hold === "shroom") { p.hold = null; p.threw = true; trip(); }
     else if (p.hold) { SV.st.thrown++; S.proj.push({ kind: p.hold, x: p.x + 8 * p.face, y: p.y + (p.hold === "ball" ? 4 : 18), vx: 210 * p.face + vx * .5, vy: p.hold === "ball" ? 30 : 45, b: 0, t: 0 }); p.hold = null; p.threw = true; }
-    else p.threw = false;
+    else { p.threw = false; useWeapon(p, vx); }
   }
   atkEdge = false;
   if (p.atk > 0) p.atk -= dt;
@@ -1017,11 +1035,13 @@ function update(dt) {
   // idle long enough and Red starts talking
   const busy = K.left || K.right || K.jump || K.duck || K.pee || K.fart || p.atk > 0;
   p.idle = busy ? Math.min(p.idle, 0) : p.idle + dt;
-  if (p.idle > 14 && bubbles[0].t <= 0 && S.t - lastSaid > 25) { redSays(quote()); lastSaid = S.t; p.idle = -20; }
+  if (p.idle > 6 && bubbles[0].t <= 0 && S.t - lastSaid > CHAT) { redSays(quote()); lastSaid = S.t; p.idle = -8; }
+  if (busy && !lockd && bubbles[0].t <= 0 && bubbles[1].t <= 0 && S.t - lastSaid > CHAT * 1.6 && Math.random() < dt * .18) { redSays(quote()); lastSaid = S.t; }
 
   // swing connects
   if (p.atk > 0.06 && !p.threw) {
-    const reach = p.face > 0 ? { l: p.x + 2, r: p.x + 19, b: p.y + 3, t: p.y + 30 } : { l: p.x - 19, r: p.x - 2, b: p.y + 3, t: p.y + 30 };
+    const ext = p.hold ? 0 : WPN() === "sword" ? 15 : WPN() === "trident" ? 24 : 0;
+    const reach = p.face > 0 ? { l: p.x + 2, r: p.x + 19 + ext, b: p.y + 3, t: p.y + 30 } : { l: p.x - 19 - ext, r: p.x - 2, b: p.y + 3, t: p.y + 30 };
     for (const o of S.obs) if (!o.dead && !o.flung && overlap(reach, o)) fling(o, p.face);
     if (WD.onSwing) WD.onSwing(reach, S, p);
   }
@@ -1037,6 +1057,7 @@ function update(dt) {
     }
   }
   S.proj = S.proj.filter(q => !q.done && Math.abs(q.x - S.camX) < W * 2);
+  weaponStep(dt, p);
   // pick up
   if (!p.hold && p.onG && !p.pee && p.atk <= 0) {
     const i = S.props.findIndex(q => Math.abs(q.x - p.x) < 7);
@@ -1064,7 +1085,7 @@ function update(dt) {
       if (o.onHit) o.onHit(o);
       p.inv = 1.3; p.kb = 0.16; p.vy = Math.max(p.vy, 120); p.onG = false;
       SV.st.hits++;
-      if (bubbles[0].t <= 0 && S.t - lastSaid > 25 && Math.random() < .3) { redSays(quote()); lastSaid = S.t; }
+      if (bubbles[0].t <= 0 && S.t - lastSaid > CHAT * .6 && Math.random() < .6) { redSays(quote()); lastSaid = S.t; }
     }
   }
 
@@ -1255,8 +1276,12 @@ function drawBat(x, y, t) { const up = Math.floor(t * 10) % 2; R(C.ink, x + 4, y
 function drawCase(x, y) { R(C.ink, x, y + 1, 9, 6); R("#7a4522", x + 1, y + 2, 7, 4); R(C.ink, x + 3, y, 3, 1); R("#c9a24a", x + 4, y + 3, 1, 1); }
 
 function drawObs(o) {
-  const x = Math.round(o.x - S.camX), y = Math.round(G - o.y - o.h);
-  if (x < -60 || x > W + 10) return;
+  const s = o.s || 1, x = Math.round(o.x - S.camX); if (x < -60 || x > W + 10) return;
+  if (s === 1) return drawObs0(o, x, Math.round(G - o.y - o.h));
+  const base = Math.round(G - o.y); ctx.save(); ctx.translate(x, base); ctx.scale(s, s); ctx.translate(-x, -base);
+  drawObs0(o, x, base - (o.h0 || o.h)); ctx.restore();
+}
+function drawObs0(o, x, y) {
   const t = S.t;
   const wo = S.lv.world && S.lv.world.obs && S.lv.world.obs[o.type];
   if (wo && wo.draw) { wo.draw(o, x, y, t); return; }
@@ -1301,6 +1326,68 @@ function drawTarget(tg) {
 function drawProp(kind, x, y, face) {   // x,y = bottom-centre in screen space
   const im = NS[face < 0 ? kind + "L" : kind]; ctx.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height + 1));
 }
+/* ============ weapons ============ */
+const WPNS = [["fist", "Fists"], ["sword", "Sword"], ["trident", "Trident"], ["laser", "Laser gun"], ["molotov", "Molotov"]];
+const WPN = () => WPNS[SV.wpn % WPNS.length][0];
+let wpnFlash = 0;
+setTimeout(() => { const b = $("wpnBtn"); if (b) b.textContent = WPNS[SV.wpn % WPNS.length][1]; });
+function cycleWpn() { SV.wpn = (SV.wpn + 1) % WPNS.length; save(); wpnFlash = 1.6; const b = $("wpnBtn"); if (b) b.textContent = WPNS[SV.wpn][1]; }
+function useWeapon(p, vx) {
+  const w = WPN(); S.wfx = S.wfx || []; if ((p.wcd || 0) > 0) return; 
+  if (w === "laser") { p.wcd = .3; const y = p.y + 19, x0 = p.x + p.face * 14; let x1 = x0 + p.face * 230, hit = null;
+    for (const o of S.obs) { if (o.dead || o.flung || o.off) continue; const cx = p.face > 0 ? o.x : o.x + o.w;
+      if ((cx - x0) * p.face < 0 || Math.abs(cx - x0) > Math.abs(x1 - x0) || o.y > y + 3 || o.y + o.h < y - 3) continue; x1 = cx; hit = o; }
+    if (hit && fling(hit, p.face)) S.fx.push({ kind: "pow", x: x1, y, t: 0, life: .3 });
+    S.wfx.push({ kind: "beam", x0, x1, y, t: 0, life: .14 }); }
+  else if (w === "molotov") { p.wcd = .75; S.wfx.push({ kind: "bottle", x: p.x + p.face * 8, y: p.y + 22, vx: 150 * p.face + vx * .5, vy: 120, t: 0 }); }
+  else if (w === "sword" || w === "trident") S.wfx.push({ kind: "swoosh", w, face: p.face, t: 0, life: .2 });
+}
+function weaponStep(dt, p) {
+  if (p.wcd > 0) p.wcd -= dt; if (wpnFlash > 0) wpnFlash -= dt; if (!S.wfx) return;
+  for (const f of S.wfx) { f.t += dt;
+    if (f.kind === "bottle") { f.vy -= GRAV * .7 * dt; f.x += f.vx * dt; f.y += f.vy * dt;
+      if (f.y <= 0) { f.kind = "fire"; f.y = 0; f.t = 0; f.life = 1.5; S.fx.push({ kind: "pow", x: f.x, y: 8, t: 0, life: .3 }); } }
+    if (f.kind === "fire") for (const o of S.obs) if (!o.dead && !o.flung && !o.off && o.y < 24 && Math.abs(o.x + o.w / 2 - f.x) < 26) fling(o, Math.sign(o.x + o.w / 2 - f.x) || 1);
+    if (f.life && f.t > f.life) f.done = true; }
+  S.wfx = S.wfx.filter(f => !f.done && Math.abs(f.x0 != null ? f.x0 - S.camX : f.x - S.camX) < W * 2 || (f.kind === "swoosh" && !f.done));
+}
+function drawWfx() {
+  if (!S.wfx) return; const t = S.t;
+  for (const f of S.wfx) {
+    if (f.kind === "beam") { const a = Math.round(Math.min(f.x0, f.x1) - S.camX), b = Math.round(Math.max(f.x0, f.x1) - S.camX), y = Math.round(G - f.y);
+      R("#ff5fd2", a, y - 2, b - a, 4); R("#ffffff", a, y - 1, b - a, 2); R("#ff5fd2", Math.round(f.x1 - S.camX) - 3, y - 4, 6, 8); }
+    if (f.kind === "bottle") { const x = Math.round(f.x - S.camX), y = Math.round(G - f.y); ctx.save(); ctx.translate(x, y); ctx.rotate(f.t * 12);
+      R(C.ink, -2, -4, 5, 8); R("#3a8a4a", -1, -3, 3, 6); R("#f3a91f", -1, -6, 3, 2); ctx.restore(); }
+    if (f.kind === "fire") { const x = Math.round(f.x - S.camX), fade = Math.max(0, 1 - f.t / f.life);
+      for (let i = 0; i < 9; i++) { const dx = -22 + i * 5.5, h = (6 + ((i * 7 + Math.floor(t * 14)) % 9)) * fade; R(i % 2 ? "#f3a91f" : "#E8271A", Math.round(x + dx), Math.round(G - h), 4, Math.ceil(h)); R("#ffd25a", Math.round(x + dx + 1), Math.round(G - h * .5), 2, Math.ceil(h * .5)); } }
+  }
+}
+function drawWeapon(left, top, sw, face, atk) {
+  const w = WPN(); if (w === "fist") return;
+  const X = dx => face > 0 ? left + dx : left + sw - 1 - dx;      // sprite-space x, mirrored when facing left
+  const H = (dx, len, y, h, c) => { const a = X(dx), b = X(dx + len - 1); R(c, Math.min(a, b), y, Math.abs(b - a) + 1, h); };
+  const hx = atk ? 16 : 13, hy = atk ? top + 14 : top + 20, ink = C.ink;
+  if (w === "sword") {
+    if (atk) { H(hx - 1, 18, hy - 2, 4, ink); H(hx, 16, hy - 1, 2, "#dfe4ea"); H(hx + 3, 12, hy - 1, 1, "#ffffff"); H(hx - 2, 2, hy - 4, 8, "#c9a24a"); H(hx - 4, 2, hy - 1, 2, "#6a3a1a"); }
+    else { const bx = X(hx + 1); R(ink, bx - 1, hy + 1, 3, 13); R("#dfe4ea", bx, hy + 2, 1, 11); R("#ffffff", bx, hy + 2, 1, 3); R(ink, bx - 3, hy - 1, 7, 3); R("#c9a24a", bx - 2, hy, 5, 1); R(ink, bx - 1, hy - 5, 3, 5); R("#6a3a1a", bx, hy - 4, 1, 4); }
+  } else if (w === "trident") {
+    if (atk) { H(hx - 6, 30, hy - 1, 3, ink); H(hx - 5, 28, hy, 1, "#c9a24a"); const e = hx + 22; H(e, 1, hy - 4, 9, ink); H(e, 7, hy - 4, 2, ink); H(e, 7, hy + 3, 2, ink); H(e + 1, 6, hy - 3, 1, "#7ad8d0"); H(e + 1, 6, hy + 4, 1, "#7ad8d0"); H(e + 1, 6, hy, 1, "#7ad8d0"); }
+    else { const bx = X(hx + 1); R(ink, bx - 1, hy - 26, 3, 34); R("#c9a24a", bx, hy - 25, 1, 32); R(ink, bx - 4, hy - 27, 9, 2); R(ink, bx - 4, hy - 32, 2, 6); R(ink, bx + 3, hy - 32, 2, 6); R(ink, bx - 1, hy - 33, 3, 7);
+      R("#7ad8d0", bx - 3, hy - 31, 1, 4); R("#7ad8d0", bx + 4, hy - 31, 1, 4); R("#7ad8d0", bx, hy - 32, 1, 5); }
+  } else if (w === "laser") {
+    const y = atk ? hy - 2 : hy - 1; H(hx - 1, 10, y - 1, 5, ink); H(hx, 8, y, 3, "#5ac8c8"); H(hx + 6, 2, y, 3, "#ff5fd2"); H(hx, 2, y + 3, 3, ink); H(hx + 2, 3, y, 1, "#b8f0f0");
+    if (atk && S.p.atk > .14) { H(hx + 9, 4, y - 2, 7, "#ffffff"); }
+  } else if (w === "molotov") {
+    if (atk) return; const bx = X(hx); R(ink, bx - 2, hy - 7, 5, 9); R("#3a8a4a", bx - 1, hy - 6, 3, 7); R("#7ac88a", bx - 1, hy - 6, 1, 3); R("#e8d8b0", bx, hy - 9, 1, 3);
+    const fl = Math.floor(S.t * 12) % 2; R("#f3a91f", bx - 1 + fl, hy - 12, 2, 3); R("#E8271A", bx - fl, hy - 13, 1, 2);
+  }
+}
+function drawWpnChip() {
+  if (!S.running) return; const name = WPNS[SV.wpn][1].toUpperCase(), txt = (isTouch ? "" : "Q · ") + name;
+  ctx.font = "bold 6px monospace"; ctx.textAlign = "left"; const w = Math.ceil(ctx.measureText(txt).width) + 8, x = W - w - 6, y = H - 15, a = wpnFlash > 0 ? 1 : .75;
+  ctx.globalAlpha = a; R(C.ink, x, y, w, 10); R(wpnFlash > 0 && Math.floor(S.t * 8) % 2 ? C.red : "#2a2a2a", x + 1, y + 1, w - 2, 8);
+  ctx.fillStyle = C.paper; ctx.fillText(txt, x + 4, y + 7); ctx.globalAlpha = 1;
+}
 function drawRed() {
   if (S.lv.world && S.lv.world.hideRed && S.lv.world.hideRed(S)) return;
   const p = S.p, sx = Math.round(p.x - S.camX), gy = G - Math.round(p.y);
@@ -1321,6 +1408,7 @@ function drawRed() {
   R("rgba(0,0,0,.28)", sx - 6 + Math.min(3, p.y / 12), G, 12 - Math.min(6, p.y / 8), 1);
   if (p.gas != null && p.gas < 1) { const w = 14; R(C.ink, sx - w / 2 - 1, top - 6, w + 2, 3); R("#3a3a3a", sx - w / 2, top - 5, w, 1); R(p.gas > .25 ? "#9fbf3a" : C.red, sx - w / 2, top - 5, Math.round(w * p.gas), 1); }
   ctx.drawImage(spr, left, top);
+  if (!p.hold && !back && !p.duck) drawWeapon(left, top, spr.width, p.face, key === "attack");
   if (p.hold && !p.pee) {   // prop in hand
     const hx = p.duck ? (p.face > 0 ? left + 17 : left + spr.width - 17) : (p.face > 0 ? left + 16 : left + spr.width - 16);
     drawProp(p.hold, hx, p.duck ? top + 9 : top + 18, p.face);
@@ -1395,8 +1483,10 @@ function render() {
   drawProps();
   drawPee();
   S.obs.forEach(o => { if (!o.dead) drawObs(o); });
+  drawWfx();
   drawRed();
   if (S.lv.world && S.lv.world.fg) S.lv.world.fg(S.t, S);
+  drawWpnChip();
   drawCloudHand();
   drawFx();
   const lx = S.p.x;

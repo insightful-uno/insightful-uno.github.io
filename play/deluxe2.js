@@ -109,7 +109,7 @@ W["right-in-the-a"] = A => {
       if (!r.baz && near(p, CRATE, 10)) { r.baz = true; A.showCaption(T("Bazooka. Tap HIT to fire.", "Bazooka. Press F to fire.")); A.redSays("Say hello to my little friend.", 1.8); }
       // rubble rains down along the street
       if (r.ph === 0 && p.x > 120 && p.x < PLANE - 120) { r.chunkT -= dt; if (r.chunkT <= 0) { r.chunkT = 1.1 + Math.random() * .9; A.spawn("ra_chunk", p.x + 40 + Math.random() * 120, { y: 125, fall: true }); } }
-      for (const o of S.obs) if (o.type === "ra_chunk" && o.fall && !o.dead) { o.y -= 150 * dt; if (o.y <= 0) { o.y = 0; o.fall = false; o.h = 6; r.shake = .15; S.fx.push({ kind: "spark", x: o.x + 6, y: 4, vx: 0, vy: 20, t: 0, life: .3 }); } }
+      for (const o of S.obs) if (o.type === "ra_chunk" && o.fall && !o.dead) { o.y -= 150 * dt; if (o.y <= 0) { o.y = 0; o.fall = false; o.h = Math.round(o.h * .7); r.shake = .15; S.fx.push({ kind: "spark", x: o.x + 6, y: 4, vx: 0, vy: 20, t: 0, life: .3 }); } }
       // rockets
       for (const q of r.rk) { q.t += dt; q.x += q.vx * dt; if (q.t > 2.2) q.dead = true;
         for (const o of S.obs) if (!o.dead && !o.flung && o.x < q.x && o.x + o.w > q.x && q.y > o.y - 2 && q.y < o.y + o.h + 6 && /ra_/.test(o.type)) { o.dead = true; q.dead = true; crowdText(A, S, "BOOM", o.x, o.y + 20); splash(S, o.x, o.y + 4, 8, "#9a9a9a"); }
