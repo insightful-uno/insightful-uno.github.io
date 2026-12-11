@@ -3468,7 +3468,7 @@ window.RED_LEVELS = [
   const KEEP = ["Salty Foes", "Right in the A", "Trophy Boy", "Leap of Faith", "The Devil Plays Too Much",
     "Flapjacks", "Krakussy", "Gut Follower", "When a Mermaid Gave Me Pinkeye", "Money Bad",
     "Follow Your Gut Pt. 2", "Domesticating Mosquitos", "Space Jammed", "Dutch Oven", "Fatherhood",
-    "Foul", "Waymo Prego", "Oo Oo Ah Ah", "Red Handed", "Foot Guy", "Foo 4 U", "Feral Fury", "Campfire"];
+    "Foul", "Waymo Prego", "Oo Oo Ah Ah", "Red Handed", "Foot Guy", "Foo 4 U", "Feral Fury"];
   const all = window.RED_LEVELS, missing = KEEP.filter(t => !all.some(l => l.title === t));
   if (missing.length) console.warn("Cut list titles not found:", missing);
   window.RED_LEVELS = all.filter(l => KEEP.includes(l.title));
