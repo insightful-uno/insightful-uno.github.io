@@ -371,9 +371,13 @@ function arm(A, x, base, h, t, ph, c, c2, w0 = 6, amp = 5) {
   for (let j = 0; j < h; j++) { const [dx, w] = seg(j); R(c, x + dx, base - j - 1, w, 1); if (c2 && j % 5 === 3) R(c2, x + dx + w - 2, base - j - 1, 1, 1); }
 }
 // sprites for another Red (recoloured), keyed prefix_stand / prefix_a..d
-function reds(A, prefix, pal) { const o = {}; ["stand", "a", "b", "c", "d", "jump"].forEach(k => o[prefix + "_" + k] = { rows: A.SP[k], pal }); return o; }
+function reds(A, prefix, pal) { (window.RED_VARIANTS = window.RED_VARIANTS || {})[prefix] = pal || {}; const o = {}; ["stand", "a", "b", "c", "d", "jump"].forEach(k => o[prefix + "_" + k] = { rows: A.SP[k], pal }); return o; }
 // draw a follower Red (buddy, shadow, mirror enemy) from a simple state {x, y, d, face, moving}
 function drawWalker(A, prefix, f, alpha) {
+  const rv = window.RED_VARIANTS && window.RED_VARIANTS[prefix];
+  if (rv && A.drawPerson) { const x = sx(A, f.x); if (alpha != null) A.ctx.globalAlpha = alpha;
+    A.drawPerson(x, A.G - Math.round(f.y || 0), f.face || 1, 1, { skin: rv.R || "#E8271A", briefs: rv.W === undefined ? "#F7F4EE" : rv.W, briefsD: rv.w, hair: "red" }, { mv: f.moving, ph: (f.d || 0) / 3.2, air: f.y > 1 });
+    A.ctx.globalAlpha = 1; return x; }
   const x = sx(A, f.x), key = prefix + "_" + (f.y > 1 ? "jump" : f.moving ? A.WALK[Math.floor(f.d / 7) % 4] : "stand"), im = A.NS[f.face < 0 ? key + "L" : key];
   if (alpha != null) A.ctx.globalAlpha = alpha;
   A.ctx.drawImage(im, f.face > 0 ? x - 9 : x - (im.width - 9), A.G - Math.round(f.y || 0) - im.height + 1);
@@ -2365,7 +2369,7 @@ W["space-jammed"] = A => {
     },
     reset(S) { S.sj = { dressed: false, fall: -1, bust: -1 }; },
     update(dt, S, p) {
-      const s = S.sj; if (!s.dressed) { s.dressed = true; A.reskin(suit, { Z: "#e8e8ec", z: "#c8c8d0" }); }
+      const s = S.sj; if (!s.dressed) { s.dressed = true; A.reskin(suit, { Z: "#e8e8ec", z: "#c8c8d0" }, { suit: "#e8e8ec" }); }
       if (s.fall < 0 && p.x > DROP && p.x < BEACH) s.fall = 0; if (s.fall >= 0 && s.fall < 9) { const b = s.fall; s.fall += dt; if (s.fall < 1.6) lock(p, DROP); if (b < 1.6 && s.fall >= 1.6) { p.x = BEACH + 30; p.y = 60; p.onG = false; } }
       if (s.bust < 0 && p.x > BUSTED && p.x < BUSTED + 60) { s.bust = 0; A.say("It's not what it looks like!", BUSTED + 30, 54, 2.2); } if (s.bust >= 0) { const b = s.bust; s.bust += dt; if (b < 2.2 && s.bust >= 2.2) { A.showCaption("Space jammed."); A.redSays("Is that... a TAN line?", 2); } }
     },
@@ -2771,7 +2775,7 @@ W["oo-oo-ah-ah"] = A => {
     },
     reset(S) { S.oo = { dressed: false, shot: -1, bite: -1, green: false }; },
     update(dt, S, p) {
-      const o = S.oo; if (!o.dressed) { o.dressed = true; A.reskin(haz, { Z: "#f4f4f2", z: "#d8d8d8" }); }
+      const o = S.oo; if (!o.dressed) { o.dressed = true; A.reskin(haz, { Z: "#f4f4f2", z: "#d8d8d8" }, { suit: "#f4f4f2", hat: "hood", hatC: "#f4f4f2" }); }
       if (o.shot < 0 && p.x > SHOT && p.x < SHOT + 40) { o.shot = 0; crowdText(A, S, "PSST", SHOT + 30, 50); } if (o.shot >= 0 && o.shot < 9) { const b = o.shot; o.shot += dt; if (o.shot < 1.4 && p.x < SHOT + 60) lock(p, SHOT); if (b < 1.4 && o.shot >= 1.4) A.say("Oo oo. Ah ah. Hello.", SHOT + 40, 46, 2); }
       if (o.bite < 0 && p.x > BITE && p.x < BITE + 40) { o.bite = 0; } if (o.bite >= 0 && o.bite < 9) { const b = o.bite; o.bite += dt; if (o.bite < 1.6 && p.x < BITE + 60) lock(p, BITE); if (b < .8 && o.bite >= .8) { o.green = true; crowdText(A, S, "STAB", BITE, 50); A.redSays("Hey! That's MY job!", 1.6); } }
       if (p.x > STAND + 120 && !o.cap) { o.cap = 1; A.showCaption("Oo oo ah ah."); }
@@ -3101,7 +3105,7 @@ W["foo-4-u"] = A => {
       f4_ink: { w: 6, h: 2, y: 0, vx: 0, tough: "smudge", draw(o, x, y) { ell(A, A.C.ink, x + 3, A.G, 4, 1.5); } }
     },
     reset(S) { S.f4 = { inked: false, leave: -1 }; },
-    update(dt, S, p) { const f = S.f4; if (!f.inked && p.x > SHOP + 60) { f.inked = true; A.reskin(tat, { B: "#3a5ad0" }); crowdText(A, S, "BZZZZZ", SHOP + 60, 60); A.redSays("Ow. Ow. OW.", 1.6); }
+    update(dt, S, p) { const f = S.f4; if (!f.inked && p.x > SHOP + 60) { f.inked = true; A.reskin(tat, { B: "#3a5ad0" }, { tattoo: "#3a5ad0" }); crowdText(A, S, "BZZZZZ", SHOP + 60, 60); A.redSays("Ow. Ow. OW.", 1.6); }
       if (f.leave < 0 && p.x > BACK && p.x < BACK + 60) { f.leave = 0; A.say("Babe! He's here!", BACK + 60, 46, 1.6); } if (f.leave >= 0 && f.leave < 9) { const b = f.leave; f.leave += dt; if (f.leave < 2.6) lockAt(p, BACK); if (b < 2.4 && f.leave >= 2.4) { A.showCaption("Foo 4 U."); A.redSays("...worth it?", 1.8); } } },
     bg(t, S) {
       const x = S.p.x;
@@ -3134,7 +3138,7 @@ W["feral-fury"] = A => {
     },
     targets: { ff_box: { line: "Litter box. Finally.", draw(tg, x) { R(A.C.ink, x - 8, G - 5, 16, 5); R("#3a8ae0", x - 7, G - 4, 14, 4); R("#d8c8a0", x - 6, G - 4, 12, 1); } } },
     reset(S) { S.ff = { dressed: false, crash: -1 }; },
-    update(dt, S, p) { const f = S.ff; if (!f.dressed) { f.dressed = true; A.reskin(cat, { O: "#e8762a", o: "#c8541a" }); }
+    update(dt, S, p) { const f = S.ff; if (!f.dressed) { f.dressed = true; A.reskin(cat, { O: "#e8762a", o: "#c8541a" }, { skin: "#e8762a", skinD: "#c8541a", cat: true }); }
       if (p.x > CAR[0] + 80 && !f.scratch) { f.scratch = 1; A.say("AAAH! He's scratching!", CAR[0] + 120, 54, 1.8); crowdText(A, S, "HISSS", p.x, 50); }
       if (f.crash < 0 && p.x > CRASH && p.x < CRASH + 60) { f.crash = 0; crowdText(A, S, "CRUNCH", CRASH + 20, 70); } if (f.crash >= 0) f.crash += dt;
       if (p.x > GOLD - 10 && !f.g) { f.g = 1; A.showCaption("Feral fury."); A.redSays("Mrrow. Shiny.", 1.8); } },

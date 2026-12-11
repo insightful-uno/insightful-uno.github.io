@@ -112,7 +112,7 @@ W["right-in-the-a"] = A => {
       for (const o of S.obs) if (o.type === "ra_chunk" && o.fall && !o.dead) { o.y -= 150 * dt; if (o.y <= 0) { o.y = 0; o.fall = false; o.h = Math.round(o.h * .7); r.shake = .15; S.fx.push({ kind: "spark", x: o.x + 6, y: 4, vx: 0, vy: 20, t: 0, life: .3 }); } }
       // rockets
       for (const q of r.rk) { q.t += dt; q.x += q.vx * dt; if (q.t > 2.2) q.dead = true;
-        for (const o of S.obs) if (!o.dead && !o.flung && o.x < q.x && o.x + o.w > q.x && q.y > o.y - 2 && q.y < o.y + o.h + 6 && /ra_/.test(o.type)) { o.dead = true; q.dead = true; crowdText(A, S, "BOOM", o.x, o.y + 20); splash(S, o.x, o.y + 4, 8, "#9a9a9a"); }
+        for (const o of S.obs) if (!o.dead && !o.flung && o.x < q.x && o.x + o.w > q.x && q.y > o.y - 2 && q.y < o.y + o.h + 6 && (/ra_/.test(o.type) || o.foe)) { o.dead = true; q.dead = true; crowdText(A, S, "BOOM", o.x, o.y + 20); splash(S, o.x, o.y + 4, 8, "#9a9a9a"); }
         if (!q.dead && r.ph === 3 && q.x > KX - 30) { q.dead = true;
           if (r.face > 0) { r.hits++; r.shake = .4; crowdText(A, S, ["RIGHT IN THE A", "BULLSEYE", "AGAIN?!"][Math.min(2, r.hits - 1)], KX, 120); splash(S, KX - 20, 50, 10, "#f3a91f");
             r.face = -1; r.turn = 2.2; r.stomp = 1; A.say(["!!!", "HNNG!", "...oh."][Math.min(2, r.hits - 1)], KX, 150, 1.2);
@@ -171,7 +171,7 @@ W["right-in-the-a"] = A => {
           const v = u - 2.2; R("#7ab0e6", 0, 0, A.W, A.H); clouds(A, t, 0, 30); for (let i = 0; i < 6; i++) R("#a8a8a8", 110 + i * 18, 128 - (i % 3) * 10, 14, 60);
           const k = A.ctx; k.fillStyle = grn; k.beginPath(); k.rect(0, 0, A.W, A.H); k.moveTo(240, 170); k.lineTo(240, 60); k.ellipse(160, 60, 80, 50, 0, 0, Math.PI, true); k.lineTo(80, 170); k.closePath(); k.fill("evenodd");
           R(grnD, 0, 165, A.W, 15); R("#f4f4f2", 90, 166, 140, 1);
-          spriteAt(A, "ra_stand", 160, 132 + Math.sin(v * 2) * 1, 2.4, 0, true); R(ink, 172, 92, 4, 30); R(grn, 173, 92, 2, 30);
+          A.drawPerson(160, 172 + Math.sin(v * 2), 1, 2.4, A.redStyle, { back: true }); R(ink, 172, 92, 4, 30); R(grn, 173, 92, 2, 30);
           if (v > 1.2) bigText(A, "GERONIMO!", 40, 12);
           flash(A, Math.max(0, (v - 1.9) * 4)); } }
       if (r.ph === 4) { const u = r.cut;
@@ -251,7 +251,7 @@ W["trophy-boy"] = A => {
     },
     update(dt, S, p) {
       const b = S.tb;
-      if (!b.goo && p.x > MILK - 14) { b.goo = true; A.reskin(rows => rows.map((r, j) => r.replace(/R/g, (c, i) => ((i + j * 3) % 5 < 2 ? "W" : "R"))), { W: "#f4f4f2", w: "#d8d8d8" }); A.redSays("...that's not water.", 1.8); }
+      if (!b.goo && p.x > MILK - 14) { b.goo = true; A.reskin(rows => rows.map((r, j) => r.replace(/R/g, (c, i) => ((i + j * 3) % 5 < 2 ? "W" : "R"))), { W: "#f4f4f2", w: "#d8d8d8" }, { goo: true }); A.redSays("...that's not water.", 1.8); }
       // the stalk: lion sleeps, stirs, watches. Get caught standing and he roars you back.
       if (!b.met && p.x > GRASS[0] - 40) { const l = b.lk; l.t -= dt;
         if (l.t <= 0) { l.st = l.st === "sleep" ? "warn" : l.st === "warn" ? "watch" : "sleep"; l.t = l.st === "sleep" ? 1.8 + Math.random() * 1.4 : l.st === "warn" ? .7 : 1.5; if (l.st === "warn" && !b.toldDuck) { b.toldDuck = true; A.showCaption(T("He's waking. Hold ▼ to hide.", "He's waking. Hold ↓ to hide.")); } }
@@ -359,7 +359,7 @@ W["leap-of-faith"] = A => {
           if (l.fx + 5 > a && l.fx - 5 < b) { r.hit = true; l.bumps++; l.hitT = .4; l.fx += r.side ? -r.side * 14 : (l.fx < 0 ? -18 : 18); crowdText(A, S, ["OOF", "OW", "ROOTS!", "UGH"][l.bumps % 4], p.x, 60); } }
         if (l.fd > DEPTH) { l.ph = 2; l.sky = 0; } }
       if (l.ph === 2) { l.sky += dt; if (l.sky > 3.4) { l.ph = 3; p.x = OUT; p.y = 60; p.vy = -30; p.onG = false; S.camX = OUT - 140;
-        A.reskin(rows => fuzz(rows, "x"), furry); A.showCaption(l.bumps ? "...and back. Fuzzier. A little bruised." : "...and back. Fuzzier. Not a scratch."); A.redSays("I feel... lighter?", 2); } }
+        A.reskin(rows => fuzz(rows, "x"), furry, { skin: "#c8201a", fur: true }); A.showCaption(l.bumps ? "...and back. Fuzzier. A little bruised." : "...and back. Fuzzier. Not a scratch."); A.redSays("I feel... lighter?", 2); } }
       // fuzzy Red floats down slowly: the gaps on this side are wider
       if (l.ph === 3) { if (!p.onG) p.vy = Math.max(p.vy, -70); fellIn(A, S, p, [...PITS2].reverse().find(([a]) => a < p.x + 80)?.[0] - 12 || OUT, "Still a hole.");
         if (!l.joined && p.x > FUZZ - 2) { l.joined = true; A.say("Welcome back.", FUZZ + 30, 40, 2.2); A.showCaption("Leap of faith."); confetti(A, S, 12); } }
@@ -374,9 +374,9 @@ W["leap-of-faith"] = A => {
     mid(t, S) {
       const l = S.lf;
       if (l.ph === 0) for (const r of l.q) { if (r.gone) continue; const x = sx(A, r.x);
-        if (r.leap < 0) A.ctx.drawImage(A.NS.q_standL, x - 4, G - A.NS.q_standL.height + 1);
-        else { const u = r.leap / .9, jx = lerp(x, sx(A, HOLE + 8), u), jy = G - 14 - Math.sin(u * Math.PI) * 26 + u * 16; spriteAt(A, "q_jump", jx, jy, 1, -u * 2.4, true); } }
-      if (l.ph >= 3) for (let i = 0; i < 4; i++) { const x = sx(A, FUZZ + 20 + i * 22); if (x > -20 && x < A.W + 20) A.ctx.drawImage(A.NS.fz_standL, x - 4, G - A.NS.fz_standL.height + 1); }
+        if (r.leap < 0) A.drawPerson(x, G, -1, 1, { skin: "#E8271A", briefs: null, hair: "red" }, { blink: Math.floor(t + r.x) % 5 === 0 });
+        else { const u = r.leap / .9, jx = lerp(x, sx(A, HOLE + 8), u), jy = G - 14 - Math.sin(u * Math.PI) * 26 + u * 16; A.ctx.save(); A.ctx.translate(jx, jy); A.ctx.rotate(u * 2.4); A.drawPerson(0, 16, -1, 1, { skin: "#E8271A", briefs: null, hair: "red" }, { air: true }); A.ctx.restore(); } }
+      if (l.ph >= 3) for (let i = 0; i < 4; i++) { const x = sx(A, FUZZ + 20 + i * 22); if (x > -20 && x < A.W + 20) A.drawPerson(x, G, -1, 1, { skin: "#c8201a", briefs: null, hair: "red", fur: true }, {}); }
     },
     fg(t, S) {
       const l = S.lf; txtFx(A, S);
@@ -388,8 +388,8 @@ W["leap-of-faith"] = A => {
           if (r.side) { R(ink, a, y - 3, r.len, 6); R(r.hit ? "#8a6a4a" : "#c8a06a", a + 1, y - 2, r.len - 2, 4); for (let i = 4; i < r.len - 4; i += 8) R(ink, a + i, y + 3, 1, 4); }
           else { R(ink, a, y - 5, r.len, 10); R("#8a8a8a", a + 1, y - 4, r.len - 2, 8); R("#aaaaaa", a + 4, y - 3, 6, 2); }
           if (r.worm) { const wx = a + (r.side < 0 ? r.len - 6 : 2), wy = y - 6 + Math.round(Math.sin(t * 8) * 1); R("#ff8fc4", wx, wy, 5, 2); } }
-        spriteAt(A, "q_jump", cx + l.fx, RY, 1, l.spin, l.fx < 0);
-        A.ctx.font = "bold 6px monospace"; A.ctx.fillStyle = "#f4f4f2"; A.ctx.fillText(Math.round(l.fd / DEPTH * 100) + "% DOWN", 50, A.H - 13);
+        A.ctx.save(); A.ctx.translate(cx + l.fx, RY); A.ctx.rotate(l.spin); A.drawPerson(0, 16, l.fx < 0 ? -1 : 1, 1, A.redStyle, { air: true }); A.ctx.restore();
+        A.ctx.font = "bold 6px monospace"; A.ctx.fillStyle = "#f4f4f2"; A.ctx.fillText(Math.round(l.fd / DEPTH * 100) + "% DOWN", 52, A.H - 14);
         R("#3a2010", 6, A.H - 18, 40, 4); R("#f4f4f2", 6, A.H - 18, Math.round(40 * l.fd / DEPTH), 4);
         if (l.hitT > 0) flash(A, l.hitT * .6, "#E8271A");
         if (l.fd > DEPTH - 140) { const v = (l.fd - (DEPTH - 140)) / 140; R("#c8d4d4", 0, A.H - v * A.H, A.W, v * A.H); }
@@ -397,7 +397,7 @@ W["leap-of-faith"] = A => {
       if (l.ph === 2) {   // panel 6: out the bottom of the world, through the clouds
         const v = l.sky; R("#c8d4d4", 0, 0, A.W, A.H); R("#2a1206", 0, 0, A.W, Math.max(0, 50 - v * 40)); R("#7a4a22", A.W / 2 - 10, 0, 20, Math.max(0, 50 - v * 40));
         for (let i = 0; i < 11; i++) { const cy = (i * 31 + 260 - v * 140) % 260 - 30; puff(A, (i * 71) % A.W + 20, cy, 10 + (i % 3) * 5, "#f4f4f2", .95); }
-        spriteAt(A, "q_stand", A.W / 2 + Math.sin(v * 3) * 30, 60 + v * 10, .7, v * 5);
+        A.ctx.save(); A.ctx.translate(A.W / 2 + Math.sin(v * 3) * 30, 60 + v * 10); A.ctx.rotate(v * 5); A.drawPerson(0, 11, 1, .7, A.redStyle, { air: true }); A.ctx.restore();
         if (v > 2.6) flash(A, (v - 2.6) * 1.4);
       }
     }
@@ -448,7 +448,7 @@ W["the-devil-plays-too-much"] = A => {
     },
     obs: {
       dv_fork: { w: 14, h: 5, y: 16, vx: -150, draw(o, x, y) { R("#8a1008", x + 4, y + 2, 10, 1); R(ink, x, y, 1, 5); R(ink, x + 2, y, 1, 5); R(ink, x, y + 2, 4, 1); R(ink, x + 4, y, 1, 5); } },
-      dv_imp: { w: 8, h: 10, y: 0, vx: -45, draw(o, x, y, t) { const f = Math.floor(t * 8 + o.x) % 2; R(ink, x, y + 1, 8, 8); R("#E8271A", x + 1, y + 2, 6, 6); R(ink, x, y - 1, 2, 2); R(ink, x + 6, y - 1, 2, 2); R("#ffffff", x + 2, y + 3, 1, 1); R("#ffffff", x + 5, y + 3, 1, 1); R(ink, x + 1 + f, y + 9, 2, 1); R(ink, x + 5 - f, y + 9, 2, 1); } }
+      dv_imp: { w: 8, h: 10, y: 0, vx: -45, draw(o, x, y, t) { A.ctx.save(); A.ctx.translate(x + 4, y + 10); A.ctx.scale(1 / (o.s || 1), 1 / (o.s || 1)); A.drawFoe("imp", 0, 0, -1, t, 0, o.flung); A.ctx.restore(); return; const f = Math.floor(t * 8 + o.x) % 2; R(ink, x, y + 1, 8, 8); R("#E8271A", x + 1, y + 2, 6, 6); R(ink, x, y - 1, 2, 2); R(ink, x + 6, y - 1, 2, 2); R("#ffffff", x + 2, y + 3, 1, 1); R("#ffffff", x + 5, y + 3, 1, 1); R(ink, x + 1 + f, y + 9, 2, 1); R(ink, x + 5 - f, y + 9, 2, 1); } }
     },
     targets: { dv_font: { line: "Holy water, refilled.", draw(tg, x) { R(ink, x - 7, G - 12, 14, 5); R("#cfcfcf", x - 6, G - 11, 12, 3); R("#9fd0ee", x - 5, G - 11, 10, 1); R(ink, x - 2, G - 7, 4, 7); R("#cfcfcf", x - 1, G - 7, 2, 7); R(ink, x - 5, G - 1, 10, 1); } } },
     reset(S) { S.dv = { dressed: false, pk: { st: "wait", t: 2.2, x: 0 }, begone: 0, laugh: 0, flick: -1, ph: 0, inv: 0, invT: 4, impT: 2, unplug: false, angry: 0, lastSwing: -1 }; },
@@ -465,7 +465,7 @@ W["the-devil-plays-too-much"] = A => {
         setTimeout(() => { A.showCaption("The devil plays too much."); A.redSays("Go outside, Satan.", 2.2); }, 1400); S.obs.forEach(o => { if (o.type === "dv_imp") o.dead = true; }); }
     },
     update(dt, S, p) {
-      const d = S.dv; if (!d.dressed) { d.dressed = true; A.reskin(priest, { D: "#24242e", d: "#16161c", Z: "#f4f4f2" }); }
+      const d = S.dv; if (!d.dressed) { d.dressed = true; A.reskin(priest, { D: "#24242e", d: "#16161c", Z: "#f4f4f2" }, { suit: "#24242e", collar: "#f4f4f2" }); }
       if (d.begone > 0) d.begone -= dt; if (d.laugh > 0) d.laugh -= dt;
       // finger pokes from above: a shadow, then the finger comes down where the shadow is
       if (d.ph === 0 && p.x > 160 && p.x < FLICK - 30) { const k = d.pk; k.t -= dt;

@@ -240,9 +240,10 @@ body.touch #keyhint{display:none}
       <button class="tb" data-k="jump">Jump</button>
     </div>
   </div>
-  <p class="label" id="keyhint">&larr; &rarr; walk &middot; &uarr; jump &middot; &darr; duck &middot; F hit/throw &middot; P pee &middot; G fart (hold to fly) &middot; SHIFT run &middot; Q switch weapon &middot; L reveal</p>
+  <p class="label" id="keyhint">&larr; &rarr; walk &middot; &uarr; jump &middot; &darr; duck &middot; F hit/throw &middot; P pee &middot; G fart (hold to fly) &middot; SHIFT run &middot; Q switch weapon &middot; L look</p>
 </main>
 
+<script src="chars.js"></script>
 <script src="levels.js"></script>
 <script src="worlds.js"></script>
 <script src="deluxe.js"></script>
@@ -252,8 +253,10 @@ body.touch #keyhint{display:none}
 "use strict";
 /* ============ setup ============ */
 const W = 320, H = 180, G = 150;            // virtual resolution, ground line
-const buf = document.createElement("canvas"); buf.width = W; buf.height = H;
-const ctx = buf.getContext("2d"); ctx.imageSmoothingEnabled = false;
+const RS = 3;                                // render scale: game pixels stay 320x180, drawn at 3x so characters can be hi-res
+const buf = document.createElement("canvas"); buf.width = W * RS; buf.height = H * RS;
+const ctx = buf.getContext("2d"); ctx.imageSmoothingEnabled = false; ctx.setTransform(RS, 0, 0, RS, 0, 0);
+const CH = window.RED_CHARS(() => ctx);
 const screen = document.getElementById("screen"), sctx = screen.getContext("2d");
 const stage = document.getElementById("stage");
 const up = document.createElement("canvas"), uctx = up.getContext("2d");
@@ -366,7 +369,7 @@ function loadCover(lv) {
   if (IMG[lv.key]) return;
   IMG[lv.key] = { lv: null };
   const im = new Image(); im.decoding = "async";
-  im.onload = () => { IMG[lv.key].lv = [pixelate(im, 24), pixelate(im, 62)]; };
+  im.onload = () => { IMG[lv.key].lv = [pixelate(im, 24), pixelate(im, 62 * RS)]; };
   im.src = panelSrc(lv, lv.cover || 1);
 }
 
@@ -448,7 +451,7 @@ function buildLevels() {
   f.captions.push([30, T(["Hold ▶ to walk.", "Hold → to walk."])]);
   f.captions.push([Math.max(60, f.target[1] - 60), T(["Something to pee on. Hold PEE.", "Something to pee on. Hold P."])]);
   if (px) f.captions.push([px - 22, T(["Grab it. Tap HIT to throw.", "Grab it. F to throw."])]);
-  f.captions.push([(f.len || 1000) - 120, T(["The comic's under wraps. Tap REVEAL.", "The comic's under wraps. Press L."])]);
+  f.captions.push([(f.len || 1000) - 120, T(["The comic's up here. Tap LOOK.", "The comic's up here. Press L."])]);
   f.captions.sort((a, b) => a[0] - b[0]);
   return out;
 }
@@ -676,6 +679,7 @@ const BODIES = {
   horse: ["...........aa.", "..........aaab", "..........aKaa", "a...aaaaaaaa..", "aaaaaaaaaaaa..", ".aaaaaaaaaa...", ".aa.aa..aa.aa.", ".aa.aa..aa.aa.", ".aa.aa..aa.aa.", ".bb.bb..bb.bb."],
   bug: ["..b...b..", "...b.b...", "..aaaaa..", ".aKaaaKa.", ".aaaaaaa.", "..a.a.a.."]
 };
+const SPEC = {};
 function charKey(spec) {
   if (typeof spec === "string") return spec;
   const key = "c:" + JSON.stringify(spec);
@@ -685,7 +689,7 @@ function charKey(spec) {
   let rows;
   if (s.body === "red") { rows = SP.stand; Object.assign(pal, PAL); if (s.briefs) pal.W = col(s.briefs); if (s.color) pal.R = col(s.color); }
   else rows = BODIES[s.body] || humanRows(s);
-  NS[key] = sprite(rows, pal); NS[key + "L"] = flip(NS[key]);
+  NS[key] = sprite(rows, pal); NS[key + "L"] = flip(NS[key]); SPEC[key] = spec;
   return key;
 }
 // extra things to pick up and throw
@@ -763,17 +767,22 @@ function drawKitTarget(tg, x, t) {
 }
 
 const API = { drawTaxi, drawBall, get overlap() { return overlap; }, fling, spawn, OT, SP, WALK, R, layer, hash, clamp, sprite, flip, charKey, drawCar, sky, clouds, stars, ground, say, showCaption, dust, C, PAL, NS, THEME, W, H, G,
-  reskin, get __s2() { return window.RED_WORLDS.__shared2; }, get ctx() { return ctx; }, get S() { return S; }, get redSays() { return redSays; }, get red() { return redBox(); }, showTitle, hitbox, get K() { return KEYS; } };
+  reskin, get __s2() { return window.RED_WORLDS.__shared2; }, get ctx() { return ctx; }, get S() { return S; }, get redSays() { return redSays; }, get red() { return redBox(); }, showTitle, hitbox, get K() { return KEYS; },
+  drawPerson: (x, g, face, s, st, pose) => CH.person(x, g, face, s, st, pose), drawCreature: (...a) => CH.creature(...a), drawFoe: (...a) => CH.foe(...a), CH, RS,
+  get redStyle() { return REDST; } };
 const LV = buildLevels(), NL = LV.length;
 
 /* ============ outfits ============ */
 let OUTFIT = null;
+let REDST = { skin: C.red, briefs: C.paper, hair: "red" }, REDVEC = true;
 function outfit(pal) {   // per-level briefs / colours for Red, e.g. Krakussy's swim trunks
+  REDVEC = true; REDST = { skin: (pal && pal.R) || C.red, briefs: (pal && pal.W) || C.paper, briefsD: pal && pal.w, hair: "red" };
   const key = JSON.stringify(pal || null); if (key === OUTFIT) return; OUTFIT = key;
   const p = Object.assign({}, PAL, pal || {});
   for (const k of Object.keys(SP)) { SPR[k] = sprite(SP[k], p); SPR[k + "L"] = flip(SPR[k]); }
 }
-function reskin(fn, pal) {   // rebuild Red's sprites with transformed rows (e.g. Leap of Faith's fuzzy Red)
+function reskin(fn, pal, style) {   // costume change. `style` is the hi-res version; without one Red falls back to pixel sprites
+  if (style) REDST = Object.assign({}, REDST, style); else REDVEC = false;
   OUTFIT = "custom"; const p = Object.assign({}, PAL, pal || {});
   for (const k of Object.keys(SP)) { SPR[k] = sprite(fn(SP[k], k), p); SPR[k + "L"] = flip(SPR[k]); }
 }
@@ -803,6 +812,7 @@ function reset(L) {
         obs: [], targets: [], panels: [], captions: [], puddles: [], fx: [], card: 0, props: [], proj: [], wfx: [], npcs: [],
         seen: new Set(), score: 0, near: null, lastBubble: 0, counted: 0 };
   w.obs.forEach(([type, x]) => S.obs.push(grow({ type, x, ...OT[type], active: OT[type].vx === 0, dead: false })));
+  foeify(w);
   S.targets.push({ kind: w.target[0], x: w.target[1], wet: 0, done: false, t: 0, vx: 0 });
   LEN = w.len || 1000; PANEL_AT = LEN - 55;
   S.panels.push({ lv: w, x: PANEL_AT });
@@ -941,7 +951,7 @@ function openLook(p) {
   $("lookDots").innerHTML = "<i></i>".repeat(s.n);
   $("lookBack").textContent = S.L + 1 < NL ? "Next level ▶" : "Your Wrapped ▶";
   showPanel(1);
-  const first = !(SV.unw && SV.unw[s.key]), lk = $("look");
+  const first = false, lk = $("look");
   stopAuto(); $("lookBack").classList.remove("go");
   lk.classList.toggle("unwrap", first);
   if (first) { SV.unw = SV.unw || {}; SV.unw[s.key] = 1; }
@@ -969,6 +979,18 @@ if (/[?&]debug/.test(location.search)) window.__red = { get S() { return S; } };
 
 /* ============ update ============ */
 const SPEED = 70, GRAV = 820, JUMP = 265, FART = 1400, CEIL = 85;
+function foeify(w) {   // swap small, frequent obstacles for the level's own enemies, spaced out
+  const NOFOE = new Set(["kr_ink", "kr_tent", "gf_laser", "fy_laser", "sf_slime", "sf_spear", "ra_wave", "ra_chunk", "tb_zebra", "fo_baby", "wp_car", "taxi", "car", "em_salmon", "ff_fire", "fg_stomp", "pd_puddle", "fire"]);
+  const pair = CH.LEVEL_FOES[S.lv.key] || ["rat", "crow"]; let last = -1e9; const keep = [];
+  for (const o of S.obs.sort((a, b) => a.x - b.x)) {
+    const small = Math.max(o.w0 || o.w, o.h0 || o.h) < 16;
+    if (!small || o.tough || NOFOE.has(o.type)) { keep.push(o); continue; }
+    if (o.x - last < 190 || o.x < 150) continue;
+    const fly = o.y > 6, name = fly ? pair[1] : pair[0], F = CH.FOES[name]; last = o.x;
+    keep.push({ type: "foe", foe: name, x: o.x, w: F.w * .7, h: F.h * .85, y: fly ? F.fly : 0, y0: fly ? F.fly : 0, bob: fly ? 3 : 0, vx: F.vx, active: false, dead: false });
+  }
+  S.obs = keep;
+}
 function grow(o) {   // small obstacles are drawn and collide at 1.5 to 2x so they read at a glance
   const m = Math.max(o.w, o.h); if (o.s || m >= 16) return o; o.s = m < 10 ? 2 : 1.5; o.w0 = o.w; o.h0 = o.h; o.w = Math.round(o.w * 1.5); o.h = Math.round(o.h * 1.5); return o;
 }
@@ -996,9 +1018,10 @@ function update(dt) {
   if (p.kb > 0) { p.kb -= dt; vx = -110; }
   else if (!p.pee) {
     const spd = p.duck ? SPEED * 0.45 : K.run ? SPEED * 1.8 : SPEED;
-    if (K.run && !p.duck && p.onG && (K.left || K.right) && Math.random() < dt * 9) S.fx.push({ kind: "spark", x: p.x - p.face * 6, y: 1, vx: -p.face * 20, vy: 10, t: 0, life: .25 });
+    if (K.run && !p.duck && p.onG && Math.random() < dt * 9) S.fx.push({ kind: "spark", x: p.x - p.face * 6, y: 1, vx: -p.face * 20, vy: 10, t: 0, life: .25 });
     if (K.right) { vx += spd; p.face = 1; }
     if (K.left) { vx -= spd; p.face = -1; }
+    if (K.run && !K.left && !K.right && !p.duck) vx += spd * (p.face || 1);   // Run on its own keeps going the way Red faces
   }
   if (jumpEdge && p.onG && !p.pee) { p.vy = JUMP; p.onG = false; p.duck = false; }
   jumpEdge = false;
@@ -1033,7 +1056,7 @@ function update(dt) {
   if (p.inv > 0) p.inv -= dt;
   p.blink -= dt; if (p.blink < -3.2) p.blink = 0.12;
   // idle long enough and Red starts talking
-  const busy = K.left || K.right || K.jump || K.duck || K.pee || K.fart || p.atk > 0;
+  const busy = K.left || K.right || K.run || K.jump || K.duck || K.pee || K.fart || p.atk > 0;
   p.idle = busy ? Math.min(p.idle, 0) : p.idle + dt;
   if (p.idle > 6 && bubbles[0].t <= 0 && S.t - lastSaid > CHAT) { redSays(quote()); lastSaid = S.t; p.idle = -8; }
   if (busy && !lockd && bubbles[0].t <= 0 && bubbles[1].t <= 0 && S.t - lastSaid > CHAT * 1.6 && Math.random() < dt * .18) { redSays(quote()); lastSaid = S.t; }
@@ -1069,7 +1092,7 @@ function update(dt) {
   // camera
   S.camX += (clamp(WD.cam ? WD.cam(S) : p.x - 120, 0, LEN + 120 - W) - S.camX) * Math.min(1, dt * (WD.camSpeed || 8));
 
-  if (!S.revealed && p.x >= PANEL_AT + 20 && !S.nudged) { S.nudged = true; showCaption(T(["Unwrap the comic to keep going. Tap REVEAL.", "Unwrap the comic to keep going. Press L."])); }
+  if (!S.revealed && p.x >= PANEL_AT + 20 && !S.nudged) { S.nudged = true; showCaption(T(["Read the comic to keep going. Tap LOOK.", "Read the comic to keep going. Press L."])); }
   for (const c of S.captions) if (!c.shown && p.x > c.x) { c.shown = true; showCaption(c.text); }
   if (S.lv.world && S.lv.world.update) S.lv.world.update(dt, S, p);
 
@@ -1080,12 +1103,13 @@ function update(dt) {
     if (!o.active && o.x - S.camX < W + 6) o.active = true;
     if (o.flung) { o.x += o.vx * dt; o.y += o.vy * dt; o.vy -= GRAV * 0.6 * dt; if (o.y < -40 || Math.abs(o.x - S.camX) > W * 2) o.dead = true; continue; }
     if (o.active && o.vx) { o.x += o.vx * dt; if (o.x + o.w < S.camX - 60) o.dead = true; }
+    if (o.bob && !o.flung) o.y = o.y0 + Math.sin(S.t * 3 + o.x * .05) * o.bob;
     if (p.inv > 0 || o.off) continue;
     if (overlap(hb, o)) {
       if (o.onHit) o.onHit(o);
       p.inv = 1.3; p.kb = 0.16; p.vy = Math.max(p.vy, 120); p.onG = false;
       SV.st.hits++;
-      if (bubbles[0].t <= 0 && S.t - lastSaid > CHAT * .6 && Math.random() < .6) { redSays(quote()); lastSaid = S.t; }
+      if (S.t - lastSaid > 3 && Math.random() < .85) { const q = quote(); redSays(q, clamp(q.length * .11, 4, 7)); lastSaid = S.t; }
     }
   }
 
@@ -1233,8 +1257,8 @@ function drawPanel(pn) {
   R("#111", cx - 1, 96, 3, G - 96);              // post
   R(near ? C.red : C.ink, cx - 34, 28, 68, 70);   // frame
   R(C.paper, cx - 33, 29, 66, 68);
-  if (S.revealed && im && im.lv) ctx.drawImage(im.lv[1], cx - 31, 31, 62, 62);
-  else {   // still wrapped: red paper, yellow ribbon, a big question mark
+  if (im && im.lv) ctx.drawImage(im.lv[1], cx - 31, 31, 62, 62);
+  else if (false) {
     const j = near ? Math.round(Math.sin(S.t * 18)) : 0, x = cx - 31 + j, y = 31;
     R(C.red, x, y, 62, 62); R(C.redD, x, y + 54, 62, 8);
     R(C.pee, x + 44, y, 6, 62); R(C.pee, x, y + 44, 62, 6); R(C.peeD, x + 44, y + 50, 6, 1);
@@ -1276,6 +1300,8 @@ function drawBat(x, y, t) { const up = Math.floor(t * 10) % 2; R(C.ink, x + 4, y
 function drawCase(x, y) { R(C.ink, x, y + 1, 9, 6); R("#7a4522", x + 1, y + 2, 7, 4); R(C.ink, x + 3, y, 3, 1); R("#c9a24a", x + 4, y + 3, 1, 1); }
 
 function drawObs(o) {
+  if (o.foe) { const x = o.x - S.camX; if (x < -60 || x > W + 40) return; const face = o.vx < 0 ? -1 : 1;
+    CH.foe(o.foe, x + o.w / 2, G - o.y + (CH.FOES[o.foe].fly ? CH.FOES[o.foe].h * .15 : 0), face, S.t + o.x * .01, clamp((S.p.x - o.x) * face / 50, -1, 1), o.flung); return; }
   const s = o.s || 1, x = Math.round(o.x - S.camX); if (x < -60 || x > W + 10) return;
   if (s === 1) return drawObs0(o, x, Math.round(G - o.y - o.h));
   const base = Math.round(G - o.y); ctx.save(); ctx.translate(x, base); ctx.scale(s, s); ctx.translate(-x, -base);
@@ -1392,7 +1418,7 @@ function drawRed() {
   if (S.lv.world && S.lv.world.hideRed && S.lv.world.hideRed(S)) return;
   const p = S.p, sx = Math.round(p.x - S.camX), gy = G - Math.round(p.y);
   if (p.inv > 0 && Math.floor(p.inv * 14) % 2) return;
-  const walking = (K.left || K.right) && p.onG && p.kb <= 0;
+  const walking = (K.left || K.right || K.run) && p.onG && p.kb <= 0;
   const f = WALK[Math.floor(p.dist / 7) % 4];
   let key;
   if (p.pee) key = p.peeT > 0.35 ? "backLow" : "back";
@@ -1405,19 +1431,47 @@ function drawRed() {
   const back = key.startsWith("back"), spr = SPR[back || p.face > 0 ? key : key + "L"];
   const left = back ? sx - Math.floor(spr.width / 2) : p.face > 0 ? sx - 9 : sx - (spr.width - 9);
   const top = gy - spr.height + 1;
-  R("rgba(0,0,0,.28)", sx - 6 + Math.min(3, p.y / 12), G, 12 - Math.min(6, p.y / 8), 1);
-  if (p.gas != null && p.gas < 1) { const w = 14; R(C.ink, sx - w / 2 - 1, top - 6, w + 2, 3); R("#3a3a3a", sx - w / 2, top - 5, w, 1); R(p.gas > .25 ? "#9fbf3a" : C.red, sx - w / 2, top - 5, Math.round(w * p.gas), 1); }
-  ctx.drawImage(spr, left, top);
-  if (!p.hold && !back && !p.duck) drawWeapon(left, top, spr.width, p.face, key === "attack");
-  if (p.hold && !p.pee) {   // prop in hand
-    const hx = p.duck ? (p.face > 0 ? left + 17 : left + spr.width - 17) : (p.face > 0 ? left + 16 : left + spr.width - 16);
-    drawProp(p.hold, hx, p.duck ? top + 9 : top + 18, p.face);
+  ctx.globalAlpha = .28; ctx.fillStyle = "#000"; ctx.beginPath(); ctx.ellipse(sx, G + .5, Math.max(3, 6 - p.y / 10), 1.1, 0, 0, 7); ctx.fill(); ctx.globalAlpha = 1;
+  if (p.gas != null && p.gas < 1) { const w = 14, gt = gy - 40; R(C.ink, sx - w / 2 - 1, gt, w + 2, 3); R("#3a3a3a", sx - w / 2, gt + 1, w, 1); R(p.gas > .25 ? "#9fbf3a" : C.red, sx - w / 2, gt + 1, Math.round(w * p.gas), 1); }
+  if (!REDVEC) {
+    ctx.drawImage(spr, left, top);
+    if (!p.hold && !back && !p.duck) drawWeapon(left, top, spr.width, p.face, key === "attack");
+    if (p.hold && !p.pee) { const hx = p.duck ? (p.face > 0 ? left + 17 : left + spr.width - 17) : (p.face > 0 ? left + 16 : left + spr.width - 16); drawProp(p.hold, hx, p.duck ? top + 9 : top + 18, p.face); }
+    return;
   }
+  const pose = { mv: walking, ph: p.dist / 3.2, air: !p.onG && !p.duck, duck: p.duck && !p.pee, atk: p.atk > 0 && !p.hold ? 1 : 0, back, low: key === "backLow", blink: p.blink > 0, carry: !!p.hold && !p.atk, look: .5 };
+  CH.person(sx, gy, back ? 1 : p.face, 1, REDST, pose);
+  const hd = CH.person.handDev, HX = hd ? hd.x / RS : sx, HY = hd ? hd.y / RS : gy - 14;
+  if (!p.hold && !back && !p.duck) { const atk = key === "attack", hi = atk ? 16 : 13, L = p.face > 0 ? HX - hi : HX - 18 + 1 + hi; drawWeapon(L, HY - (atk ? 14 : 20), 18, p.face, atk); }
+  if (p.hold && !p.pee) drawProp(p.hold, HX + p.face * 1.5, HY + 3, p.face);
+}
+const NPCSTYLE = {   // the older named sprites, redrawn
+  waller: { skin: C.red, hair: "short", shirt: "#3460BE", pants: C.red, shoes: C.ink }, keeper: { skin: C.red, hair: "short", shirt: "#3a9a3a", pants: "#2a2a2a", sleeves: "#f3d23b" },
+  kicker: { skin: C.red, hair: "short", shirt: "#D6BE28", pants: "#AA941E" }, girl: { skin: "#f0a0c0", hair: "long", hairC: "#2a2a5a", shirt: "#3460BE", dress: true },
+  archer: { skin: C.red, hat: "hood", hatC: "#3a8a3a", shirt: "#3a8a3a", pants: "#D6BE28" }, protester: { skin: "#d8a888", hair: "long", hairC: "#6a3a1a", shirt: "#3a6a4a", pants: "#3a3a44" },
+  speaker: { skin: C.red, hair: "short", shirt: "#2a2a3a", pants: "#2a2a3a" }, mom: { skin: "#c86ed2", hair: "long", hairC: "#14110F", shirt: "#c86ed2", dress: true }, kid: { skin: "#c86ed2", hair: "short", shirt: "#6EAAE6", pants: "#c86ed2" }
+};
+function npcLook(n) {   // what a named NPC looks like in hi-res, or null to keep its sprite
+  if (NPCSTYLE[n.kind]) return { st: NPCSTYLE[n.kind] };
+  if (n.kind === "fz_stand") return { st: { skin: "#c8201a", briefs: null, hair: "red", fur: true } };
+  const m = n.kind.match(/^(.+)_(stand|a|b|c|d|jump)$/), rv = m && window.RED_VARIANTS && window.RED_VARIANTS[m[1]];
+  if (rv) return { st: { skin: rv.R || C.red, briefs: rv.W === undefined ? C.paper : rv.W, briefsD: rv.w, hair: "red" }, pose: m[2] };
+  const sp = SPEC[n.kind]; if (!sp) return null;
+  if (sp.body === "red") return { st: { skin: col(sp.color, C.red), briefs: col(sp.briefs, C.paper), hair: "red" } };
+  if (["ghost", "robot", "cat", "monkey"].includes(sp.body)) return { cr: [sp.body, col(sp.color, "#c8a0e0"), sp.accent && col(sp.accent)] };
+  if (sp.body) return null;
+  return { st: { skin: col(sp.skin || sp.color, "#F1C9A5"), hair: sp.hair === "bald" ? "bald" : sp.long ? "long" : "short", hairC: col(sp.hairC, "#3a2a1c"), shirt: col(sp.shirt || sp.accent, "#3460BE"),
+    pants: sp.dress ? null : col(sp.pants, "#2b2b2b"), dress: sp.dress, belly: sp.belly, beard: sp.beard, tail: sp.tail, hat: sp.hat, hatC: sp.hatC && col(sp.hatC), shoes: sp.shoes && col(sp.shoes) } };
 }
 function drawNpc(n) {
   const im = NS[n.face < 0 ? n.kind + "L" : n.kind], x = Math.round(n.x - S.camX - im.width / 2);
   if (x < -40 || x > W + 40) return;
   if (S.lv.world && S.lv.world.drawNpc && S.lv.world.drawNpc(n, Math.round(n.x - S.camX), S.t)) return;
+  if (n.hi === undefined) n.hi = npcLook(n);
+  if (n.hi) { const nx = n.x - S.camX, look = clamp((S.p.x - n.x) * (n.face || -1) / 60, -1, 1);
+    if (n.hi.cr) CH.creature(n.hi.cr[0], nx, G, n.face || -1, 1, n.hi.cr[1], n.hi.cr[2], S.t + n.x, look);
+    else CH.person(nx, G, n.face || -1, 1, n.hi.st, { air: n.hi.pose === "jump", mv: n.hi.pose && n.hi.pose !== "stand" && n.hi.pose !== "jump", ph: "abcd".indexOf(n.hi.pose) * 1.57, blink: Math.floor(S.t * .5 + n.x) % 7 === 0 && (S.t * 3) % 1 < .3, look });
+    return; }
   const bob = (n.kind === "speaker" || n.kind === "protester") ? (Math.floor(S.t * 2 + n.x) % 2) : 0;
   ctx.drawImage(im, x, G - im.height + 1 - bob);
 }
@@ -1496,9 +1550,9 @@ function render() {
   // panel border around the whole screen (comic page feel)
   R(C.ink, 0, 0, W, 2); R(C.ink, 0, H - 2, W, 2); R(C.ink, 0, 0, 2, H); R(C.ink, W - 2, 0, 2, H);
 
-  const n = Math.max(1, Math.ceil(screen.width / W));
+  const n = Math.max(RS, Math.ceil(screen.width / W));
   if (up.width !== W * n) { up.width = W * n; up.height = H * n; }
-  uctx.imageSmoothingEnabled = false; uctx.clearRect(0, 0, up.width, up.height); uctx.drawImage(buf, 0, 0, up.width, up.height);
+  uctx.imageSmoothingEnabled = up.width % buf.width !== 0; uctx.imageSmoothingQuality = "high"; uctx.clearRect(0, 0, up.width, up.height); uctx.drawImage(buf, 0, 0, up.width, up.height);
   sctx.imageSmoothingEnabled = true; sctx.imageSmoothingQuality = "high";
   sctx.drawImage(up, 0, 0, screen.width, screen.height);
 
@@ -1510,7 +1564,7 @@ function render() {
     b.el.style.left = lx + "px"; b.el.style.top = Math.max(b.el.offsetHeight + 10, (G - y) / H * sh) + "px";
     b.el.style.setProperty("--tail", clamp(50 + (px - lx) / bw * 100, 12, 88) + "%"); });
   const pr = $("prompt");
-  if (S.near && S.running && !S.paused) { pr.style.left = ((S.near.x - cam) * sc) + "%"; pr.style.top = (25 * scy) + "%"; pr.textContent = S.revealed ? (isTouch ? "Tap look" : "L to look") : (isTouch ? "Tap reveal" : "L to reveal"); pr.classList.add("on"); }
+  if (S.near && S.running && !S.paused) { pr.style.left = ((S.near.x - cam) * sc) + "%"; pr.style.top = (25 * scy) + "%"; pr.textContent = S.revealed ? (isTouch ? "Tap look" : "L to look") : (isTouch ? "Tap look" : "L to look"); pr.classList.add("on"); }
   else pr.classList.remove("on");
 }
 
