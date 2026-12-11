@@ -238,6 +238,7 @@ body.touch #keyhint{display:none}
 
 <script src="levels.js"></script>
 <script src="worlds.js"></script>
+<script src="deluxe.js"></script>
 <script>
 (() => {
 "use strict";
@@ -357,7 +358,7 @@ function loadCover(lv) {
 }
 
 /* ============ level data ============ */
-const LEN = 1000, PANEL_AT = 945;   // each level ends with its comic, under wraps
+let LEN = 1000, PANEL_AT = 945;   // each level ends with its comic, under wraps (deluxe levels run longer)
 const LEGACY = [
   { key: "taxi", title: "PINK TAXI", panels: [["01", 1]],
     obs: [["case", 300], ["taxi", 430], ["sign", 600], ["case", 690], ["taxi", 760], ["sign", 930]],
@@ -423,7 +424,7 @@ function tplLevel(e) {
     obs: e.obs || genObs(e.kit || ["rock", "bird"], rnd, [tAt, ...props.map(p => p[1])]),
     target: [e.target || "bush", tAt], props,
     npcs: (e.npcs || []).map(([spec, x, face, line]) => [charKey(spec), x, face == null ? -1 : face, line]),
-    captions: (e.captions || []).slice(), react: e.react, trip: e.trip, world: wd
+    captions: (e.captions || []).slice(), react: e.react, trip: e.trip, world: wd, len: e.len
   };
 }
 function buildLevels() {
@@ -434,7 +435,7 @@ function buildLevels() {
   f.captions.push([30, T(["Hold ▶ to walk.", "Hold → to walk."])]);
   f.captions.push([Math.max(60, f.target[1] - 60), T(["Something to pee on. Hold PEE.", "Something to pee on. Hold P."])]);
   if (px) f.captions.push([px - 22, T(["Grab it. Tap HIT to throw.", "Grab it. F to throw."])]);
-  f.captions.push([880, T(["The comic's under wraps. Tap REVEAL.", "The comic's under wraps. Press L."])]);
+  f.captions.push([(f.len || 1000) - 120, T(["The comic's under wraps. Tap REVEAL.", "The comic's under wraps. Press L."])]);
   f.captions.sort((a, b) => a[0] - b[0]);
   return out;
 }
@@ -748,8 +749,8 @@ function drawKitTarget(tg, x, t) {
   return true;
 }
 
-const API = { SP, WALK, R, layer, hash, clamp, sprite, flip, charKey, drawCar, sky, clouds, stars, ground, say, showCaption, dust, C, PAL, NS, THEME, W, H, G,
-  reskin, get __s2() { return window.RED_WORLDS.__shared2; }, get ctx() { return ctx; }, get S() { return S; }, get redSays() { return redSays; }, get red() { return redBox(); } };
+const API = { drawTaxi, drawBall, get overlap() { return overlap; }, fling, spawn, OT, SP, WALK, R, layer, hash, clamp, sprite, flip, charKey, drawCar, sky, clouds, stars, ground, say, showCaption, dust, C, PAL, NS, THEME, W, H, G,
+  reskin, get __s2() { return window.RED_WORLDS.__shared2; }, get ctx() { return ctx; }, get S() { return S; }, get redSays() { return redSays; }, get red() { return redBox(); }, showTitle, hitbox, get K() { return KEYS; } };
 const LV = buildLevels(), NL = LV.length;
 
 /* ============ outfits ============ */
@@ -790,6 +791,7 @@ function reset(L) {
         seen: new Set(), score: 0, near: null, lastBubble: 0, counted: 0 };
   w.obs.forEach(([type, x]) => S.obs.push({ type, x, ...OT[type], active: OT[type].vx === 0, dead: false }));
   S.targets.push({ kind: w.target[0], x: w.target[1], wet: 0, done: false, t: 0, vx: 0 });
+  LEN = w.len || 1000; PANEL_AT = LEN - 55;
   S.panels.push({ lv: w, x: PANEL_AT });
   w.captions.forEach(([x, text]) => S.captions.push({ x, text, shown: false }));
   w.props.forEach(([kind, x]) => S.props.push({ kind, x }));
@@ -826,6 +828,7 @@ function revealHere() {
 
 /* ============ input ============ */
 const K = { left: false, right: false, jump: false, duck: false, pee: false, atk: false };
+const KEYS = K, NOK = { left: false, right: false, jump: false, duck: false, pee: false, atk: false, fart: false };
 let jumpEdge = false, atkEdge = false;
 K.fart = false;
 const MAP = { ArrowLeft: "left", KeyA: "left", ArrowRight: "right", KeyD: "right", ArrowUp: "jump", KeyW: "jump", Space: "jump",
@@ -951,6 +954,7 @@ if (/[?&]debug/.test(location.search)) window.__red = { get S() { return S; } };
 
 /* ============ update ============ */
 const SPEED = 70, GRAV = 820, JUMP = 265, FART = 1400, CEIL = 85;
+function spawn(type, x, extra) { const o = Object.assign({ type, x, ...OT[type], active: true, dead: false }, extra || {}); S.obs.push(o); return o; }
 function hitbox(p) { return p.duck ? { l: p.x - 6, r: p.x + 6, b: p.y, t: p.y + 12 } : { l: p.x - 3, r: p.x + 3, b: p.y, t: p.y + 31 }; }
 const overlap = (a, o) => a.r > o.x + 1 && a.l < o.x + o.w - 1 && a.t > o.y + 1 && a.b < o.y + o.h - 1;
 const TOUGH = { taxi: "HONK!", fire: "hot hot hot", car: "BEEP!" };   // can't be swatted away
@@ -964,6 +968,8 @@ function fling(o, dir) {
 
 function update(dt) {
   const p = S.p; S.t += dt;
+  const WD = S.lv.world || {}, lockd = !!(WD.lock && WD.lock(S));   // a world can freeze the controls for a story moment
+  const K = lockd ? NOK : KEYS; if (lockd) { jumpEdge = false; atkEdge = false; }
   // controls
   p.pee = K.pee && p.onG && !K.duck && p.kb <= 0;
   p.peeT = p.pee ? p.peeT + dt : 0;
@@ -979,7 +985,7 @@ function update(dt) {
   jumpEdge = false;
   // hit / throw
   if (atkEdge && !p.pee && p.atk <= 0 && p.kb <= 0) {
-    p.atk = 0.28; p.duck = false;
+    p.atk = 0.28; p.duck = false; p.swing = (p.swing || 0) + 1;
     if (p.hold === "shroom") { p.hold = null; p.threw = true; trip(); }
     else if (p.hold) { SV.st.thrown++; S.proj.push({ kind: p.hold, x: p.x + 8 * p.face, y: p.y + (p.hold === "ball" ? 4 : 18), vx: 210 * p.face + vx * .5, vy: p.hold === "ball" ? 30 : 45, b: 0, t: 0 }); p.hold = null; p.threw = true; }
     else p.threw = false;
@@ -1000,8 +1006,10 @@ function update(dt) {
   if (!K.jump && !p.farting && p.vy > 80) p.vy = 80;           // short hop when released early
   p.vy -= GRAV * dt; p.y += p.vy * dt;
   if (p.y > CEIL) { p.y = CEIL; p.vy = Math.min(p.vy, 0); }
-  if (p.y <= 0) { if (!p.onG && p.vy < -200) dust(p.x); p.y = 0; p.vy = 0; p.onG = true; }
-  p.x = clamp(p.x + vx * dt, 10, S.revealed ? LEN + 60 : PANEL_AT + 22);
+  const pit = WD.pit && WD.pit(S, p.x);   // a world can open holes in the ground
+  if (pit) p.onG = false;
+  else if (p.y <= 0) { if (!p.onG && p.vy < -200) dust(p.x); p.y = 0; p.vy = 0; p.onG = true; }
+  p.x = clamp(p.x + vx * dt, WD.floor ? WD.floor(S) : 10, Math.min(S.revealed ? LEN + 60 : PANEL_AT + 22, WD.wall ? WD.wall(S) : 1e9));
   if (p.onG && vx !== 0) p.dist += Math.abs(vx * dt);
   if (p.inv > 0) p.inv -= dt;
   p.blink -= dt; if (p.blink < -3.2) p.blink = 0.12;
@@ -1014,10 +1022,12 @@ function update(dt) {
   if (p.atk > 0.06 && !p.threw) {
     const reach = p.face > 0 ? { l: p.x + 2, r: p.x + 19, b: p.y + 3, t: p.y + 30 } : { l: p.x - 19, r: p.x - 2, b: p.y + 3, t: p.y + 30 };
     for (const o of S.obs) if (!o.dead && !o.flung && overlap(reach, o)) fling(o, p.face);
+    if (WD.onSwing) WD.onSwing(reach, S, p);
   }
   // thrown props
   for (const q of S.proj) {
     q.t += dt; q.vy -= GRAV * 0.7 * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+    if (WD.onProj && WD.onProj(q, S)) { q.done = true; continue; }
     const box = { l: q.x - 3, r: q.x + 3, b: q.y, t: q.y + 5 };
     for (const o of S.obs) if (!o.dead && !o.flung && q.vx && overlap(box, o)) { if (!fling(o, Math.sign(q.vx))) {} q.vx *= -0.3; q.vy = Math.max(q.vy, 60); break; }
     if (q.y <= 0) {
@@ -1035,7 +1045,7 @@ function update(dt) {
   for (const n of S.npcs) if (!n.said && n.line && Math.abs(n.x - p.x) < 34) { n.said = true; say(n.line, n.x, NS[n.kind].height + 4, 2.4); }
 
   // camera
-  S.camX += (clamp(p.x - 120, 0, LEN + 120 - W) - S.camX) * Math.min(1, dt * 8);
+  S.camX += (clamp(WD.cam ? WD.cam(S) : p.x - 120, 0, LEN + 120 - W) - S.camX) * Math.min(1, dt * (WD.camSpeed || 8));
 
   if (!S.revealed && p.x >= PANEL_AT + 20 && !S.nudged) { S.nudged = true; showCaption(T(["Unwrap the comic to keep going. Tap REVEAL.", "Unwrap the comic to keep going. Press L."])); }
   for (const c of S.captions) if (!c.shown && p.x > c.x) { c.shown = true; showCaption(c.text); }
@@ -1291,6 +1301,7 @@ function drawProp(kind, x, y, face) {   // x,y = bottom-centre in screen space
   const im = NS[face < 0 ? kind + "L" : kind]; ctx.drawImage(im, Math.round(x - im.width / 2), Math.round(y - im.height + 1));
 }
 function drawRed() {
+  if (S.lv.world && S.lv.world.hideRed && S.lv.world.hideRed(S)) return;
   const p = S.p, sx = Math.round(p.x - S.camX), gy = G - Math.round(p.y);
   if (p.inv > 0 && Math.floor(p.inv * 14) % 2) return;
   const walking = (K.left || K.right) && p.onG && p.kb <= 0;

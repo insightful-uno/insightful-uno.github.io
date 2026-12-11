@@ -2748,8 +2748,11 @@ window.RED_LEVELS = [
   "react": "Pre-loved."
  },
  {
-  "legacy": "kick",
-  "title": "Foul"
+  "key": "foul",
+  "title": "Foul",
+  "n": 9,
+  "dir": "foul",
+  "scene": "park"
  },
  {
   "key": "trimming-her-hedges",
@@ -2847,8 +2850,11 @@ window.RED_LEVELS = [
   "react": "Marked my territory."
  },
  {
-  "legacy": "taxi",
-  "title": "Waymo Prego"
+  "key": "waymo-prego",
+  "title": "Waymo Prego",
+  "n": 11,
+  "dir": "waymo-prego",
+  "scene": "city"
  },
  {
   "key": "oo-oo-ah-ah",
