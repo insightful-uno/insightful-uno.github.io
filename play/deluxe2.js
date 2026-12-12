@@ -171,7 +171,7 @@ W["right-in-the-a"] = A => {
           const v = u - 2.2; R("#7ab0e6", 0, 0, A.W, A.H); clouds(A, t, 0, 30); for (let i = 0; i < 6; i++) R("#a8a8a8", 110 + i * 18, 128 - (i % 3) * 10, 14, 60);
           const k = A.ctx; k.fillStyle = grn; k.beginPath(); k.rect(0, 0, A.W, A.H); k.moveTo(240, 170); k.lineTo(240, 60); k.ellipse(160, 60, 80, 50, 0, 0, Math.PI, true); k.lineTo(80, 170); k.closePath(); k.fill("evenodd");
           R(grnD, 0, 165, A.W, 15); R("#f4f4f2", 90, 166, 140, 1);
-          A.drawPerson(160, 172 + Math.sin(v * 2), 1, 2.4, A.redStyle, { back: true }); R(ink, 172, 92, 4, 30); R(grn, 173, 92, 2, 30);
+          spriteAt(A, "ra_stand", 160, 132 + Math.sin(v * 2) * 1, 2.4, 0, true); R(ink, 172, 92, 4, 30); R(grn, 173, 92, 2, 30);
           if (v > 1.2) bigText(A, "GERONIMO!", 40, 12);
           flash(A, Math.max(0, (v - 1.9) * 4)); } }
       if (r.ph === 4) { const u = r.cut;
@@ -374,9 +374,9 @@ W["leap-of-faith"] = A => {
     mid(t, S) {
       const l = S.lf;
       if (l.ph === 0) for (const r of l.q) { if (r.gone) continue; const x = sx(A, r.x);
-        if (r.leap < 0) A.drawPerson(x, G, -1, 1, { skin: "#E8271A", briefs: null, hair: "red" }, { blink: Math.floor(t + r.x) % 5 === 0 });
-        else { const u = r.leap / .9, jx = lerp(x, sx(A, HOLE + 8), u), jy = G - 14 - Math.sin(u * Math.PI) * 26 + u * 16; A.ctx.save(); A.ctx.translate(jx, jy); A.ctx.rotate(u * 2.4); A.drawPerson(0, 16, -1, 1, { skin: "#E8271A", briefs: null, hair: "red" }, { air: true }); A.ctx.restore(); } }
-      if (l.ph >= 3) for (let i = 0; i < 4; i++) { const x = sx(A, FUZZ + 20 + i * 22); if (x > -20 && x < A.W + 20) A.drawPerson(x, G, -1, 1, { skin: "#c8201a", briefs: null, hair: "red", fur: true }, {}); }
+        if (r.leap < 0) A.ctx.drawImage(A.NS.q_standL, x - 4, G - A.NS.q_standL.height + 1);
+        else { const u = r.leap / .9, jx = lerp(x, sx(A, HOLE + 8), u), jy = G - 14 - Math.sin(u * Math.PI) * 26 + u * 16; spriteAt(A, "q_jump", jx, jy, 1, -u * 2.4, true); } }
+      if (l.ph >= 3) for (let i = 0; i < 4; i++) { const x = sx(A, FUZZ + 20 + i * 22); if (x > -20 && x < A.W + 20) A.ctx.drawImage(A.NS.fz_standL, x - 4, G - A.NS.fz_standL.height + 1); }
     },
     fg(t, S) {
       const l = S.lf; txtFx(A, S);
@@ -388,7 +388,7 @@ W["leap-of-faith"] = A => {
           if (r.side) { R(ink, a, y - 3, r.len, 6); R(r.hit ? "#8a6a4a" : "#c8a06a", a + 1, y - 2, r.len - 2, 4); for (let i = 4; i < r.len - 4; i += 8) R(ink, a + i, y + 3, 1, 4); }
           else { R(ink, a, y - 5, r.len, 10); R("#8a8a8a", a + 1, y - 4, r.len - 2, 8); R("#aaaaaa", a + 4, y - 3, 6, 2); }
           if (r.worm) { const wx = a + (r.side < 0 ? r.len - 6 : 2), wy = y - 6 + Math.round(Math.sin(t * 8) * 1); R("#ff8fc4", wx, wy, 5, 2); } }
-        A.ctx.save(); A.ctx.translate(cx + l.fx, RY); A.ctx.rotate(l.spin); A.drawPerson(0, 16, l.fx < 0 ? -1 : 1, 1, A.redStyle, { air: true }); A.ctx.restore();
+        spriteAt(A, "q_jump", cx + l.fx, RY, 1, l.spin, l.fx < 0);
         A.ctx.font = "bold 6px monospace"; A.ctx.fillStyle = "#f4f4f2"; A.ctx.fillText(Math.round(l.fd / DEPTH * 100) + "% DOWN", 52, A.H - 14);
         R("#3a2010", 6, A.H - 18, 40, 4); R("#f4f4f2", 6, A.H - 18, Math.round(40 * l.fd / DEPTH), 4);
         if (l.hitT > 0) flash(A, l.hitT * .6, "#E8271A");
@@ -397,7 +397,7 @@ W["leap-of-faith"] = A => {
       if (l.ph === 2) {   // panel 6: out the bottom of the world, through the clouds
         const v = l.sky; R("#c8d4d4", 0, 0, A.W, A.H); R("#2a1206", 0, 0, A.W, Math.max(0, 50 - v * 40)); R("#7a4a22", A.W / 2 - 10, 0, 20, Math.max(0, 50 - v * 40));
         for (let i = 0; i < 11; i++) { const cy = (i * 31 + 260 - v * 140) % 260 - 30; puff(A, (i * 71) % A.W + 20, cy, 10 + (i % 3) * 5, "#f4f4f2", .95); }
-        A.ctx.save(); A.ctx.translate(A.W / 2 + Math.sin(v * 3) * 30, 60 + v * 10); A.ctx.rotate(v * 5); A.drawPerson(0, 11, 1, .7, A.redStyle, { air: true }); A.ctx.restore();
+        spriteAt(A, "q_stand", A.W / 2 + Math.sin(v * 3) * 30, 60 + v * 10, .7, v * 5);
         if (v > 2.6) flash(A, (v - 2.6) * 1.4);
       }
     }

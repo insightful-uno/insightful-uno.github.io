@@ -375,7 +375,7 @@ function reds(A, prefix, pal) { (window.RED_VARIANTS = window.RED_VARIANTS || {}
 // draw a follower Red (buddy, shadow, mirror enemy) from a simple state {x, y, d, face, moving}
 function drawWalker(A, prefix, f, alpha) {
   const rv = window.RED_VARIANTS && window.RED_VARIANTS[prefix];
-  if (rv && A.drawPerson) { const x = sx(A, f.x); if (alpha != null) A.ctx.globalAlpha = alpha;
+  if (false && rv && A.drawPerson) { const x = sx(A, f.x); if (alpha != null) A.ctx.globalAlpha = alpha;
     A.drawPerson(x, A.G - Math.round(f.y || 0), f.face || 1, 1, { skin: rv.R || "#E8271A", briefs: rv.W === undefined ? "#F7F4EE" : rv.W, briefsD: rv.w, hair: "red" }, { mv: f.moving, ph: (f.d || 0) / 3.2, air: f.y > 1 });
     A.ctx.globalAlpha = 1; return x; }
   const x = sx(A, f.x), key = prefix + "_" + (f.y > 1 ? "jump" : f.moving ? A.WALK[Math.floor(f.d / 7) % 4] : "stand"), im = A.NS[f.face < 0 ? key + "L" : key];

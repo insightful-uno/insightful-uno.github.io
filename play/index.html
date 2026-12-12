@@ -774,15 +774,15 @@ const LV = buildLevels(), NL = LV.length;
 
 /* ============ outfits ============ */
 let OUTFIT = null;
-let REDST = { skin: C.red, briefs: C.paper, hair: "red" }, REDVEC = true;
+let REDST = { skin: C.red, briefs: C.paper, hair: "red" }, REDVEC = false;   // Red stays in his pixel sprite; set true for the vector version
 function outfit(pal) {   // per-level briefs / colours for Red, e.g. Krakussy's swim trunks
-  REDVEC = true; REDST = { skin: (pal && pal.R) || C.red, briefs: (pal && pal.W) || C.paper, briefsD: pal && pal.w, hair: "red" };
+  REDST = { skin: (pal && pal.R) || C.red, briefs: (pal && pal.W) || C.paper, briefsD: pal && pal.w, hair: "red" };
   const key = JSON.stringify(pal || null); if (key === OUTFIT) return; OUTFIT = key;
   const p = Object.assign({}, PAL, pal || {});
   for (const k of Object.keys(SP)) { SPR[k] = sprite(SP[k], p); SPR[k + "L"] = flip(SPR[k]); }
 }
 function reskin(fn, pal, style) {   // costume change. `style` is the hi-res version; without one Red falls back to pixel sprites
-  if (style) REDST = Object.assign({}, REDST, style); else REDVEC = false;
+  if (style) REDST = Object.assign({}, REDST, style);
   OUTFIT = "custom"; const p = Object.assign({}, PAL, pal || {});
   for (const k of Object.keys(SP)) { SPR[k] = sprite(fn(SP[k], k), p); SPR[k + "L"] = flip(SPR[k]); }
 }
@@ -1453,11 +1453,7 @@ const NPCSTYLE = {   // the older named sprites, redrawn
 };
 function npcLook(n) {   // what a named NPC looks like in hi-res, or null to keep its sprite
   if (NPCSTYLE[n.kind]) return { st: NPCSTYLE[n.kind] };
-  if (n.kind === "fz_stand") return { st: { skin: "#c8201a", briefs: null, hair: "red", fur: true } };
-  const m = n.kind.match(/^(.+)_(stand|a|b|c|d|jump)$/), rv = m && window.RED_VARIANTS && window.RED_VARIANTS[m[1]];
-  if (rv) return { st: { skin: rv.R || C.red, briefs: rv.W === undefined ? C.paper : rv.W, briefsD: rv.w, hair: "red" }, pose: m[2] };
-  const sp = SPEC[n.kind]; if (!sp) return null;
-  if (sp.body === "red") return { st: { skin: col(sp.color, C.red), briefs: col(sp.briefs, C.paper), hair: "red" } };
+  const sp = SPEC[n.kind]; if (!sp || sp.body === "red") return null;   // Red and his look-alikes keep their pixel sprites
   if (["ghost", "robot", "cat", "monkey"].includes(sp.body)) return { cr: [sp.body, col(sp.color, "#c8a0e0"), sp.accent && col(sp.accent)] };
   if (sp.body) return null;
   return { st: { skin: col(sp.skin || sp.color, "#F1C9A5"), hair: sp.hair === "bald" ? "bald" : sp.long ? "long" : "short", hairC: col(sp.hairC, "#3a2a1c"), shirt: col(sp.shirt || sp.accent, "#3460BE"),
